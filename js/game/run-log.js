@@ -9,9 +9,11 @@ OCC.recordRunEntry = function recordRunEntry(runLog, time, entry) {
   return { entries: [...runLog.entries, { time, ...entry }] };
 };
 
+// Rounds to tenths first so 119.96 s shows as 2:00.0, not 1:60.0.
 function formatClock(seconds) {
-  const minutes = Math.floor(seconds / 60);
-  const remainder = (seconds - minutes * 60).toFixed(1).padStart(4, '0');
+  const tenths = Math.round(seconds * 10);
+  const minutes = Math.floor(tenths / 600);
+  const remainder = ((tenths - minutes * 600) / 10).toFixed(1).padStart(4, '0');
   return `${minutes}:${remainder}`;
 }
 
@@ -34,7 +36,7 @@ const SALVAGE_RESULTS = {
 
 const ENTRY_FORMATTERS = {
   enter: (entry) => `enter ${entry.wheelId.toUpperCase()}`,
-  energyCharged: (entry) => `energy +1 (idle section) → ${entry.energy}`,
+  energyCharged: (entry) => `energy +1 (idle section) → ${OCC.formatEnergy(entry.energy)}`,
   energySpent: (entry) => `${entry.actionId.toUpperCase()} at ${OCC.formatEnergy(entry.storedEnergy)} energy: spends ${OCC.formatEnergy(entry.energySpent)}${entry.spendFraction < 1 ? ` (SWEET SPOT ${pct(entry.spendFraction)}), keeps ${OCC.formatEnergy(entry.energyLeft)}` : ''}`,
   playerFire: (entry) => {
     const systemPart = entry.weaponId === 'railgun'

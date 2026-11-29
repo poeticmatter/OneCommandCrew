@@ -260,3 +260,10 @@ test('the enemy interceptor bay launches two drones at a time', () => {
   const { state } = OCC.updateCombat(ready, 0.02, config);
   assert.strictEqual(state.drones.filter((drone) => drone.owner === 'enemy').length, 2);
 });
+
+test('run log clock never shows 60 seconds', () => {
+  let runLog = OCC.createRunLog();
+  runLog = OCC.recordRunEntry(runLog, 119.96, { type: 'won' });
+  const text = OCC.formatRunLog(runLog, { ...fresh(), outcome: 'won', elapsed: 120 }, { config });
+  assert.match(text, /2:00\.0  ENEMY DESTROYED/);
+});
