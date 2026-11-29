@@ -585,3 +585,68 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** The lap mark is removed from COMMAND (it no longer means anything there). The center ring now fills across the current section. Hint text "wait = shield". Upgrade text renamed to "SHIELD STEP +25%".
 - **By:** CLAUDE
 - **Notes:** With 1.2 s per section, three idle sections (3.6 s) reach 78% vs lasers, against a 6 s decay per charge — likely much stronger than before; the decay time and step fraction are the first numbers to tune.
+
+---
+
+## Iteration 3 — wheel rework
+
+### 2026-11-29 19:58 — [DESIGN] — New wheel layout
+- **Decision:** COMMAND: Energy · Deploy · Salvage. Energy: Laser · Railgun · Shield. Deploy: Missile · Interceptors · Disruptor. Salvage: Collect · Ammo · Repair. Upgrades move into the 3 sub-menus; they are not full size and only show when available.
+- **By:** HUMAN
+- **Notes:** Replaces Weapons / Utility / Upgrades wheels and the idle-shield on COMMAND.
+
+### 2026-11-29 19:58 — [DESIGN] — Idle COMMAND sections charge Energy
+- **Decision:** The ticks that powered shields now charge energy. Using anything under Energy spends the entire stored energy. All three Energy actions get bigger with energy spent, with diminishing returns: Shield is stronger and lasts longer; Laser does more damage; Railgun gets a higher chance to hit a system. Railgun always damages the hull and has a percentage chance to also damage a system.
+- **By:** HUMAN
+- **Notes:**
+
+### 2026-11-29 19:58 — [DESIGN] — Button behaviour per sub-menu
+- **Decision:** Energy uses the sweet-spot mechanic. Deploy uses hold-and-release: holding longer deploys more missiles / interceptors / disruptors. Salvage uses hold-and-release for now (Starlight will likely change it).
+- **By:** HUMAN
+- **Notes:**
+
+### 2026-11-29 19:58 — [DESIGN] — Disruptors are deployed ordnance
+- **Decision:** Disruptors are ordnance that get deployed and jam a system. Enemy lasers and interceptors destroy disruptors, and disruptors diminish over time.
+- **By:** HUMAN
+- **Notes:** Replaces the Utility → Disrupt hold action.
+
+### 2026-11-29 19:58 — [DESIGN] — Energy actions work at 0 energy
+- **Decision:** With no stored energy, Laser / Railgun / Shield still work at a base strength; energy adds on top.
+- **By:** HUMAN-CHOSE
+- **Options considered:** **base effect (chosen)** / needs at least one tick
+- **Notes:**
+
+### 2026-11-29 19:58 — [DESIGN] — Energy keeps until spent
+- **Decision:** No decay and no cap; diminishing returns on spending are the only limit.
+- **By:** HUMAN-CHOSE
+- **Options considered:** **keeps until spent (chosen)** / decays slowly / capped
+- **Notes:**
+
+### 2026-11-29 19:58 — [DESIGN] — All Deploy items use ammo
+- **Decision:** One shared ordnance ammo pool, built in Salvage → Ammo, used by missiles, interceptors and disruptors.
+- **By:** HUMAN-CHOSE
+- **Options considered:** only missiles use ammo / **all use ammo (chosen)** / missiles ammo, the rest materials
+- **Notes:**
+
+### 2026-11-29 19:58 — [DESIGN] — Upgrade meters fill while a menu is NOT used
+- **Decision:** Each sub-menu has an upgrade meter that fills while you don't use that menu; using it pauses the meter (progress is kept).
+- **By:** HUMAN
+- **Notes:** Starlight's own answer (Claude offered shared 30 s windows / per-menu timers / earned by use). Pause-vs-reset was HUMAN-CHOSE: reset to 0 / **pauses (chosen)** / drains.
+
+### 2026-11-29 19:58 — [DESIGN] — Enemy lasers hit you and a disruptor
+- **Decision:** An enemy laser shot hits you as usual AND destroys a disruptor.
+- **By:** HUMAN-CHOSE
+- **Options considered:** disruptor soaks the shot / **hits both (chosen)** / coin flip
+- **Notes:**
+
+### 2026-11-29 19:58 — [DESIGN] — Disruptors jam a random system
+- **Decision:** Each disruptor jams a random live enemy system.
+- **By:** HUMAN-CHOSE
+- **Options considered:** exposed system / **random system (chosen)** / spread out over unjammed systems
+- **Notes:**
+
+### 2026-11-29 19:58 — [DESIGN] — Energy perfect tap doubles energy spent
+- **Decision:** A tap in the sweet spot counts as if you had stored twice the energy (so it follows the diminishing returns too).
+- **By:** HUMAN-CHOSE
+- **Options considered:** doubles the effect / **doubles energy spent (chosen)** / doesn't consume energy
+- **Notes:**
