@@ -2,12 +2,34 @@
 // Pure: each returns { state, events } with a new state.
 window.OCC = window.OCC || {};
 
+// Laser sweep: destroy enemy missiles (closest to impact first), then enemy drones.
+function sweepField(state, count, events) {
+  let next = state;
+  for (let i = 0; i < count; i++) {
+    const missile = next.missiles
+      .filter((candidate) => candidate.owner === 'enemy')
+      .sort((a, b) => b.age / b.flightSeconds - a.age / a.flightSeconds)[0];
+    if (missile) {
+      events.push({ type: 'laserSweep', targetKind: 'missile', missileDamage: missile.damage, ...OCC.missilePosition(missile) });
+      next = { ...next, missiles: next.missiles.filter((candidate) => candidate.id !== missile.id) };
+      continue;
+    }
+    const drone = next.drones.find((candidate) => candidate.owner === 'enemy');
+    if (!drone) break;
+    events.push({ type: 'laserSweep', targetKind: 'drone', ...OCC.dronePosition(next, drone.id) });
+    next = { ...next, drones: next.drones.filter((candidate) => candidate.id !== drone.id) };
+  }
+  return next;
+}
+
 const ENERGY_ACTIONS = {
+  // Hits the hull and sweeps the field: 1 enemy missile/drone, +1 per sweepEnergyPerTarget energy.
   laser(state, energySpent, config, events) {
     const damage = OCC.laserDamageFor(energySpent, config.energy);
     const hit = OCC.hitEnemy(state, { hullDamage: damage, systemDamage: 0 }, config, events);
-    events.push({ type: 'playerFire', weaponId: 'laser', damage, hullDamage: hit.totalHullDamage, systemDamage: 0, hullAfter: hit.state.enemy.hull });
-    return hit.state;
+    const sweepCount = 1 + Math.floor(energySpent / config.energy.laser.sweepEnergyPerTarget);
+    events.push({ type: 'playerFire', weaponId: 'laser', damage, hullDamage: hit.totalHullDamage, systemDamage: 0, sweepCount, hullAfter: hit.state.enemy.hull });
+    return sweepField(hit.state, sweepCount, events);
   },
   // Always hits the hull; may also hit the exposed system (more energy = better odds).
   railgun(state, energySpent, config, events) {
@@ -22,10 +44,14 @@ const ENERGY_ACTIONS = {
     });
     return hit.state;
   },
-  // Raising a shield replaces the current one.
+  // Raising a shield adds to the current pool.
   shield(state, energySpent, config, events) {
-    const shield = OCC.shieldFor(energySpent, config.energy);
-    events.push({ type: 'shieldRaised', ...shield, replacedRemaining: state.player.shield ? state.player.shield.remaining : 0 });
+    const poolBefore = state.player.shield ? state.player.shield.pool : 0;
+    const shield = OCC.raiseShield(state.player.shield, energySpent, config.energy);
+    events.push({
+      type: 'shieldRaised', poolBefore, poolAfter: shield.pool,
+      laserReduction: OCC.shieldReduction(shield, 'laser', config.energy), missileReduction: OCC.shieldReduction(shield, 'missile', config.energy),
+    });
     return { ...state, player: { ...state.player, shield } };
   },
 };

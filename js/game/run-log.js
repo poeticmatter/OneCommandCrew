@@ -44,8 +44,10 @@ const ENTRY_FORMATTERS = {
       : '';
     return `  ${entry.weaponId.toUpperCase()} → hull ${n(entry.hullDamage)}${systemPart}  | enemy hull ${n(entry.hullAfter)}`;
   },
-  shieldRaised: (entry) => `  SHIELD up: ${pct(entry.laserReduction)} vs lasers, ${pct(entry.missileReduction)} vs missiles, ${entry.durationSeconds.toFixed(1)}s${entry.replacedRemaining > 0 ? ` (replaced one with ${entry.replacedRemaining.toFixed(1)}s left)` : ''}`,
-  shieldExpired: () => 'shield down',
+  shieldRaised: (entry) => `  SHIELD pool ${n(entry.poolBefore)} → ${n(entry.poolAfter)}: ${pct(entry.laserReduction)} vs lasers, ${pct(entry.missileReduction)} vs missiles`,
+  shieldBroken: () => 'shield broken',
+  laserSweep: (entry) => `  laser sweeps an enemy ${entry.targetKind}`,
+  droneLost: (entry) => `your drone destroyed by enemy ${entry.cause}`,
   holdStart: (entry) => `HOLD ${entry.id.toUpperCase()}`,
   holdEnd: (entry) => `release ${entry.id.toUpperCase()} after ${entry.heldSeconds.toFixed(1)}s${entry.holdKind === 'salvage' ? `: ${SALVAGE_RESULTS[entry.id](entry)}` : ''}`,
   deployLaunched: (entry) => `  DEPLOY ${entry.count} × ${entry.itemId.toUpperCase()}, ammo left ${entry.ammoAfter}`,
@@ -55,11 +57,11 @@ const ENTRY_FORMATTERS = {
   missileImpact: (entry) => (entry.owner === 'player'
     ? `your missile hits: hull ${n(entry.hullDamage)}${entry.systemId ? `, systems (${entry.systemId})` : ''}  | enemy hull ${n(entry.hullAfter)}`
     : `HIT by enemy missile ${n(entry.rawDamage)} → took ${n(entry.damage)} (shield prevented ${n(entry.prevented)})  | hull ${n(entry.hullAfter)}`),
-  enemyLaserHit: (entry) => `HIT by enemy laser ${n(entry.rawDamage)} → took ${n(entry.damage)} (shield prevented ${n(entry.prevented)})  | hull ${n(entry.hullAfter)}`,
+  enemyLaserHit: (entry) => `HIT by enemy laser ${n(entry.rawDamage)} → took ${n(entry.damage)} (shield prevented ${n(entry.prevented)}, pool left ${n(entry.shieldPoolAfter)})  | hull ${n(entry.hullAfter)}`,
   dronesDeployed: (entry) => `enemy deploys ${entry.count} interceptor drone`,
   droneShot: (entry) => {
     const who = entry.owner === 'player' ? 'your drone' : 'enemy drone';
-    if (entry.targetKind === 'missile') return `${who} shoots down a missile (${n(entry.missileDamage)})`;
+    if (entry.targetKind === 'missile') return `${who} shoots down a missile (${n(entry.missileDamage)})${entry.isShooterDestroyed ? ' and dies in the blast' : ''}`;
     if (entry.targetKind === 'drone') return `${who} destroys a drone`;
     if (entry.targetKind === 'disruptor') return `${who} destroys a disruptor`;
     return entry.owner === 'player' ? `${who} hits hull ${n(entry.damage)}` : `${who} hits you ${n(entry.rawDamage)} → took ${n(entry.damage)}`;
@@ -106,7 +108,7 @@ function summarizeOffense(entries, durationSeconds) {
   const systemHits = of(railgun, (entry) => entry.isSystemHit).length;
   return [
     row('Hull damage dealt:', `${n(total)}   (DPS ${n(total / Math.max(1, durationSeconds))})`),
-    row('  lasers:', `${n(byLaser)}  (${fireBy('laser').length} shots)`),
+    row('  lasers:', `${n(byLaser)}  (${fireBy('laser').length} shots, swept ${of(entries, (entry) => entry.type === 'laserSweep' && entry.targetKind === 'missile').length} missiles + ${of(entries, (entry) => entry.type === 'laserSweep' && entry.targetKind === 'drone').length} drones)`),
     row('  railgun:', `${n(byRailgun)}  (${railgun.length} shots, system hit ${systemHits} = ${percent(systemHits, railgun.length)})`),
     row('  missiles:', `${n(byMissile)}  (${deployedOf('missile')} launched, ${missileHits.length} hit)`),
     row('  interceptor drones:', `${n(byDrones)}  (${deployedOf('interceptors')} deployed)`),
@@ -139,7 +141,7 @@ function summarizeOrdnance(entries) {
   return [
     row('Enemy prevented (intercepts):', `${n(sum(downs('enemy', 'missile'), (entry) => entry.missileDamage))}  (${downs('enemy', 'missile').length} of your missiles shot down)`),
     row('You prevented (intercepts):', `${n(sum(downs('player', 'missile'), (entry) => entry.missileDamage))}  (${downs('player', 'missile').length} enemy missiles shot down)`),
-    row('Drones lost:', `you ${downs('enemy', 'drone').length}, enemy ${downs('player', 'drone').length}`),
+    row('Drones lost:', `you ${downs('enemy', 'drone').length + of(entries, isType('droneLost')).length + of(entries, (entry) => entry.isShooterDestroyed).length} (enemy drones ${downs('enemy', 'drone').length}, enemy lasers ${of(entries, isType('droneLost')).length}, missile blasts ${of(entries, (entry) => entry.isShooterDestroyed).length}); enemy ${downs('player', 'drone').length + of(entries, (entry) => entry.type === 'laserSweep' && entry.targetKind === 'drone').length}`),
     row('Disruptors:', `${deployed} deployed, ${latched.length} latched (laser ${jamsOn('laser')}, missile ${jamsOn('missile')}, interceptor ${jamsOn('interceptor')})`),
     row('  lost to:', `enemy lasers ${of(entries, isType('disruptorDestroyed')).length}, enemy drones ${downs('enemy', 'disruptor').length}, wore out ${of(entries, isType('disruptorExpired')).length}`),
   ];
@@ -152,7 +154,8 @@ function summarizeDefense(entries, durationSeconds) {
   const all = [...lasers, ...missiles, ...droneHits];
   const raw = sum(all, (entry) => entry.rawDamage);
   const taken = sum(all, (entry) => entry.damage);
-  const shieldSeconds = sum(of(entries, isType('shieldRaised')), (entry) => entry.durationSeconds - 0);
+  const raises = of(entries, isType('shieldRaised'));
+  const poolAdded = sum(raises, (entry) => entry.poolAfter - entry.poolBefore);
   const line = (label, list) => row(label, `raw ${n(sum(list, (entry) => entry.rawDamage))}, took ${n(sum(list, (entry) => entry.damage))}, shields prevented ${n(sum(list, (entry) => entry.prevented))}  (${list.length} hits)`);
   return [
     row('Damage taken:', `${n(taken)} of ${n(raw)} incoming`),
@@ -160,7 +163,7 @@ function summarizeDefense(entries, durationSeconds) {
     line('  enemy lasers:', lasers),
     line('  enemy missiles:', missiles),
     line('  enemy drone fire:', droneHits),
-    row('Shield time raised:', `${shieldSeconds.toFixed(0)}s (~${percent(shieldSeconds, durationSeconds)} of the fight, before replacements)`),
+    row('Shield pool raised:', `${n(poolAdded)} over ${raises.length} raises; broken ${of(entries, isType('shieldBroken')).length} times`),
   ];
 }
 

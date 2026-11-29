@@ -5,10 +5,13 @@ window.OCC = window.OCC || {};
 function energySubLabel(slot, view) {
   const { config, combat } = view;
   const energy = combat.player.energy;
-  if (slot.actionId === 'laser') return OCC.formatNumber(OCC.laserDamageFor(energy, config.energy));
+  if (slot.actionId === 'laser') {
+    const sweeps = 1 + Math.floor(energy / config.energy.laser.sweepEnergyPerTarget);
+    return `${OCC.formatNumber(OCC.laserDamageFor(energy, config.energy))} ✕${sweeps}`;
+  }
   if (slot.actionId === 'railgun') return `sys ${Math.round(OCC.railgunSystemChanceFor(energy, config.energy) * 100)}%`;
-  const shield = OCC.shieldFor(energy, config.energy);
-  return `${Math.round(shield.laserReduction * 100)}% ${shield.durationSeconds.toFixed(0)}s`;
+  const raised = OCC.raiseShield(combat.player.shield, energy, config.energy);
+  return `→ ${Math.round(OCC.shieldReduction(raised, 'laser', config.energy) * 100)}%`;
 }
 
 function holdSubLabel(slot, view) {

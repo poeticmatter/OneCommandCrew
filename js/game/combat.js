@@ -9,7 +9,7 @@ OCC.createCombat = function createCombat(config) {
     player: {
       hull: config.player.maxHull, ammo: config.player.startingAmmo, materials: config.materials.starting,
       energy: 0, // stored by idle COMMAND sections, spent in full by any Energy action
-      shield: null, // the raised shield, if any: { laserReduction, missileReduction, durationSeconds, remaining }
+      shield: null, // the raised shield, if any: { pool } (see energy.js)
       hold: null, // the Deploy/Salvage action being held, if any (hold.js)
     },
     enemy: OCC.createEnemy(config.enemy),
@@ -34,11 +34,26 @@ OCC.withOutcome = function withOutcome(state, events) {
   return state;
 };
 
-function hitPlayer(state, rawDamage, attackKind, config) {
-  const reduction = OCC.shieldReduction(state.player.shield, attackKind);
+function hitPlayer(state, rawDamage, attackKind, config, events) {
+  const { shield } = state.player;
+  const reduction = OCC.shieldReduction(shield, attackKind, config.energy);
   const damage = Math.round(rawDamage * (1 - reduction));
+  const prevented = rawDamage - damage;
   const hull = Math.max(0, state.player.hull - damage);
-  return { state: { ...state, player: { ...state.player, hull } }, damage, prevented: rawDamage - damage, hullAfter: hull };
+  const shieldAfter = OCC.absorbIntoShield(shield, prevented, config.energy);
+  if (shield && !shieldAfter) events.push({ type: 'shieldBroken' });
+  return {
+    state: { ...state, player: { ...state.player, hull, shield: shieldAfter } },
+    damage, prevented, hullAfter: hull, shieldPoolAfter: shieldAfter ? shieldAfter.pool : 0,
+  };
+}
+
+// Each enemy laser shot may also kill one of your drones; the stronger your shield, the less likely.
+function laserMayKillDrone(state, laserReduction, events) {
+  const target = state.drones.find((drone) => drone.owner === 'player');
+  if (!target || Math.random() >= 1 - laserReduction) return state;
+  events.push({ type: 'droneLost', cause: 'laser', ...OCC.dronePosition(state, target.id) });
+  return { ...state, drones: state.drones.filter((drone) => drone.id !== target.id) };
 }
 
 OCC.hitEnemy = function hitEnemy(state, { hullDamage, systemDamage }, config, events) {
@@ -52,9 +67,10 @@ const ENEMY_ACTIONS = {
   laser(state, config, events) {
     const effectiveness = OCC.systemEffectiveness(state.enemy, 'laser', config.enemy);
     const rawDamage = Math.round(config.enemy.systems.laser.damage * effectiveness);
-    const hit = hitPlayer(state, rawDamage, 'laser', config);
-    events.push({ type: 'enemyLaserHit', rawDamage, damage: hit.damage, prevented: hit.prevented, hullAfter: hit.hullAfter });
-    return OCC.laserDestroysDisruptor(hit.state, events);
+    const reduction = OCC.shieldReduction(state.player.shield, 'laser', config.energy);
+    const hit = hitPlayer(state, rawDamage, 'laser', config, events);
+    events.push({ type: 'enemyLaserHit', rawDamage, damage: hit.damage, prevented: hit.prevented, hullAfter: hit.hullAfter, shieldPoolAfter: hit.shieldPoolAfter });
+    return laserMayKillDrone(OCC.laserDestroysDisruptor(hit.state, events), reduction, events);
   },
   missile(state, config, events) {
     const systemConfig = config.enemy.systems.missile;
@@ -82,7 +98,7 @@ function resolveMissileArrivals(state, arrived, config, events) {
   let next = state;
   arrived.forEach((missile) => {
     if (missile.owner === 'enemy') {
-      const hit = hitPlayer(next, missile.damage, 'missile', config);
+      const hit = hitPlayer(next, missile.damage, 'missile', config, events);
       events.push({ type: 'missileImpact', owner: 'enemy', lane: missile.lane, rawDamage: missile.damage, damage: hit.damage, prevented: hit.prevented, hullAfter: hit.hullAfter });
       next = hit.state;
       return;
@@ -109,7 +125,7 @@ function resolveDroneHullShots(state, droneEvents, config, events) {
       next = hit.state;
       return;
     }
-    const hit = hitPlayer(next, config.enemy.drone.hullDamage, 'laser', config);
+    const hit = hitPlayer(next, config.enemy.drone.hullDamage, 'laser', config, events);
     events.push({ ...event, rawDamage: config.enemy.drone.hullDamage, damage: hit.damage, prevented: hit.prevented, hullAfter: hit.hullAfter });
     next = hit.state;
   });
@@ -131,6 +147,9 @@ function dropFor(event, config) {
   if (event.type === 'playerFire' && event.weaponId !== 'shield') return { ...randomHullPoint(), value: fromDamage(event.hullDamage, event.systemDamage) };
   if (event.type === 'missileImpact' && event.owner === 'player') {
     return { x: OCC.missileLaneX(event.lane), y: OCC.WORLD.enemyHullTop.y, value: fromDamage(event.hullDamage, event.systemDamage) };
+  }
+  if (event.type === 'laserSweep') {
+    return { x: event.x, y: event.y, value: event.targetKind === 'missile' ? materials.fromDestroyedMissile : materials.fromDestroyedDrone };
   }
   if (event.type !== 'droneShot') return null;
   if (event.targetKind === 'missile') return { x: event.x, y: event.y, value: materials.fromDestroyedMissile };
@@ -164,7 +183,6 @@ OCC.updateCombat = function updateCombat(state, dt, config, { activeMenuId = nul
   if (state.outcome) return { state, events: [] };
   const events = [];
   let next = { ...state, elapsed: state.elapsed + dt };
-  next = { ...next, player: { ...next.player, shield: OCC.updateShield(next.player.shield, dt, events) } };
   next = OCC.updateHold(next, dt, config, events);
   next = { ...next, upgrades: OCC.updateUpgradeMeters(next.upgrades, dt, activeMenuId, config.upgrades, events) };
   next = OCC.updateDisruptors(next, dt, events);
@@ -178,7 +196,7 @@ OCC.updateCombat = function updateCombat(state, dt, config, { activeMenuId = nul
 
   const droneEvents = [];
   const fireIntervalFor = (owner) => (owner === 'player' ? config.deploy.interceptors.fireIntervalSeconds : config.enemy.drone.fireIntervalSeconds);
-  next = OCC.updateDrones(next, dt, fireIntervalFor, droneEvents);
+  next = OCC.updateDrones(next, dt, fireIntervalFor, droneEvents, config.deploy.interceptors.blastDeathChance);
   next = resolveDroneHullShots(next, droneEvents, config, events);
 
   const { inFlight, arrived } = OCC.advanceMissiles(next.missiles, dt);

@@ -28,14 +28,19 @@ OCC.CONFIG = {
     // peaking at the middle (spend perfectSpendFraction). Anywhere else, including just past the middle, spends 100%.
     perfectRampFraction: 0.15,
     perfectSpendFraction: 0.5,
-    laser: { baseDamage: 12000, maxBonusMultiplier: 3, stepFraction: 0.3 },
-    railgun: { hullDamage: 25000, systemDamage: 50000, baseSystemChance: 0.25, maxSystemChance: 0.95, stepFraction: 0.35 },
+    // Laser also sweeps the field: destroys 1 enemy missile/drone, +1 per sweepEnergyPerTarget energy (missiles first).
+    laser: { baseDamage: 12000, maxBonusMultiplier: 3, stepFraction: 0.3, sweepEnergyPerTarget: 2 },
+    railgun: { hullDamage: 8000, systemDamage: 50000, baseSystemChance: 0.25, maxSystemChance: 0.95, stepFraction: 0.35 },
+    // Shield = an absorb pool that never expires. Raising one adds to the pool (up to poolCapacity).
+    // It blocks fullLaserReduction × (pool / poolCapacity) of each laser hit, so it weakens as it soaks damage;
+    // whatever it blocks comes out of the pool. Missiles are blocked at missileShare of the laser rate.
     shield: {
-      baseLaserReduction: 0.3, maxLaserReduction: 0.85,
-      // Missile reduction = laser reduction × this (shields are weak against missiles).
+      basePoolAdded: 8000, maxPoolAdded: 30000, stepFraction: 0.35,
+      poolCapacity: 30000,
+      fullLaserReduction: 0.75,
       missileShare: 0.4,
-      baseSeconds: 3, maxSeconds: 12,
-      stepFraction: 0.35,
+      // A pool smaller than this is gone.
+      minimumPool: 300,
     },
   },
 
@@ -44,7 +49,9 @@ OCC.CONFIG = {
     secondsPerExtra: 0.5,
     maxPerDeploy: 6,
     missile: { damage: 50000, systemShare: 0.5, flightSeconds: 1.6 },
-    interceptors: { maxActive: 2, fireIntervalSeconds: 1.0, hullDamage: 2500 },
+    // A drone that shoots down a missile is destroyed in the blast with blastDeathChance.
+    // Each enemy laser shot kills one of your drones with chance (1 − your current laser shield %).
+    interceptors: { maxActive: 2, fireIntervalSeconds: 1.0, hullDamage: 2500, blastDeathChance: 0.5 },
     disruptor: { flightSeconds: 1.2, lifeSeconds: 10 },
   },
 

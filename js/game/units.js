@@ -102,14 +102,19 @@ function shootDisruptor(state) {
 
 const SHOOTERS = { missile: shootMissile, drone: shootDrone, disruptor: shootDisruptor };
 
-function resolveDroneShot(state, drone) {
+// blastDeathChance: chance a player drone dies in the blast of a missile it shoots down.
+function resolveDroneShot(state, drone, blastDeathChance) {
   const kinds = DRONE_TARGET_KINDS[drone.owner];
   const kind = kinds[Math.floor(Math.random() * kinds.length)];
-  return SHOOTERS[kind](state, OPPONENT[drone.owner]) || { state, shot: { targetKind: 'hull' } };
+  const result = SHOOTERS[kind](state, OPPONENT[drone.owner]) || { state, shot: { targetKind: 'hull' } };
+  const isBlastDeath = drone.owner === 'player' && result.shot.targetKind === 'missile' && Math.random() < blastDeathChance;
+  if (!isBlastDeath) return result;
+  const drones = result.state.drones.filter((candidate) => candidate.id !== drone.id);
+  return { state: { ...result.state, drones }, shot: { ...result.shot, isShooterDestroyed: true } };
 }
 
 // Ticks every drone; a drone that was shot down earlier in the same tick doesn't fire.
-OCC.updateDrones = function updateDrones(state, dt, fireIntervalFor, events) {
+OCC.updateDrones = function updateDrones(state, dt, fireIntervalFor, events, blastDeathChance = 0) {
   let next = state;
   state.drones.forEach((drone) => {
     const current = next.drones.find((candidate) => candidate.id === drone.id);
@@ -121,7 +126,7 @@ OCC.updateDrones = function updateDrones(state, dt, fireIntervalFor, events) {
     }
     const reloaded = { ...current, fireTimer: fireTimer + fireIntervalFor(drone.owner) };
     next = { ...next, drones: next.drones.map((candidate) => (candidate.id === drone.id ? reloaded : candidate)) };
-    const result = resolveDroneShot(next, reloaded);
+    const result = resolveDroneShot(next, reloaded, blastDeathChance);
     next = result.state;
     events.push({ type: 'droneShot', owner: drone.owner, droneId: drone.id, ...result.shot });
   });

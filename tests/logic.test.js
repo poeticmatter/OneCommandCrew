@@ -103,21 +103,62 @@ test('approaching the middle saves part of the energy; just past it saves none',
   assert.strictEqual(OCC.energySpendFraction(0.5 - ramp - 0.01, config.energy), 1);
 });
 
-test('more energy makes the shield stronger and longer, never total', () => {
-  const weak = OCC.shieldFor(0, config.energy);
-  const strong = OCC.shieldFor(10, config.energy);
-  assert.ok(strong.laserReduction > weak.laserReduction && strong.durationSeconds > weak.durationSeconds);
-  assert.ok(OCC.shieldFor(1000, config.energy).laserReduction < 1);
+test('more energy raises a bigger, stronger shield that never blocks everything', () => {
+  const weak = OCC.raiseShield(null, 0, config.energy);
+  const strong = OCC.raiseShield(null, 10, config.energy);
+  assert.ok(strong.pool > weak.pool);
+  assert.ok(OCC.shieldReduction(strong, 'laser', config.energy) > OCC.shieldReduction(weak, 'laser', config.energy));
+  assert.ok(OCC.shieldReduction(OCC.raiseShield(strong, 1000, config.energy), 'laser', config.energy) < 1);
+});
+
+test('raising a shield while one is up adds to the pool', () => {
+  const first = OCC.raiseShield(null, 0, config.energy);
+  assert.ok(OCC.raiseShield(first, 0, config.energy).pool > first.pool);
 });
 
 test('shields reduce enemy lasers more than enemy missiles', () => {
-  const shield = OCC.shieldFor(2, config.energy);
-  assert.ok(OCC.shieldReduction(shield, 'laser') > OCC.shieldReduction(shield, 'missile'));
+  const shield = OCC.raiseShield(null, 2, config.energy);
+  assert.ok(OCC.shieldReduction(shield, 'laser', config.energy) > OCC.shieldReduction(shield, 'missile', config.energy));
 });
 
-test('a raised shield expires after its duration', () => {
-  const shield = OCC.shieldFor(0, config.energy);
-  assert.strictEqual(OCC.updateShield(shield, shield.durationSeconds + 0.1, []), null);
+test('a shield shrinks and weakens only as it absorbs damage', () => {
+  const shield = OCC.raiseShield(null, 3, config.energy);
+  const after = OCC.absorbIntoShield(shield, 5000, config.energy);
+  assert.strictEqual(after.pool, shield.pool - 5000);
+  assert.ok(OCC.shieldReduction(after, 'laser', config.energy) < OCC.shieldReduction(shield, 'laser', config.energy));
+});
+
+test('a shield with almost nothing left collapses', () => {
+  assert.strictEqual(OCC.absorbIntoShield({ pool: 400 }, 200, config.energy), null);
+});
+
+test('a raised shield does not expire on its own', () => {
+  const combat = withPlayer({ shield: { pool: 10000 } });
+  const quiet = { ...combat, enemy: { ...combat.enemy, systems: Object.fromEntries(Object.entries(combat.enemy.systems).map(([id, system]) => [id, { ...system, chargeTimer: 999 }])) } };
+  assert.strictEqual(OCC.updateCombat(quiet, 30, config).state.player.shield.pool, 10000);
+});
+
+test('the laser sweeps enemy missiles off the field', () => {
+  let state = fresh();
+  state = OCC.createMissile(state, { owner: 'enemy', damage: 3500, systemShare: 0, flightSeconds: 3 });
+  state = OCC.createMissile(state, { owner: 'enemy', damage: 3500, systemShare: 0, flightSeconds: 3 });
+  const { state: after } = OCC.applyEnergyAction({ ...state, player: { ...state.player, energy: 2 } }, 'laser', 0.9, config);
+  assert.strictEqual(after.missiles.filter((missile) => missile.owner === 'enemy').length, 0);
+});
+
+test('a drone that shoots down a missile can die in the blast', () => {
+  let state = OCC.createMissile(fresh(), { owner: 'enemy', damage: 3500, systemShare: 0, flightSeconds: 3 });
+  state = { ...state, drones: [{ id: 99, owner: 'player', fireTimer: 0.001 }] };
+  const original = Math.random;
+  Math.random = () => 0.1; // aims at missiles, and the blast roll succeeds
+  try {
+    const events = [];
+    const after = OCC.updateDrones(state, 0.01, () => 1, events, 0.5);
+    assert.ok(events[0].isShooterDestroyed);
+    assert.strictEqual(after.drones.length, 0);
+  } finally {
+    Math.random = original;
+  }
 });
 
 test('railgun always damages the hull, even when it misses the system', () => {
@@ -266,4 +307,17 @@ test('run log clock never shows 60 seconds', () => {
   runLog = OCC.recordRunEntry(runLog, 119.96, { type: 'won' });
   const text = OCC.formatRunLog(runLog, { ...fresh(), outcome: 'won', elapsed: 120 }, { config });
   assert.match(text, /2:00\.0  ENEMY DESTROYED/);
+});
+
+test('every upgrade in every pool changes only existing numbers and keeps them valid', () => {
+  const numbersOf = (node, path = '') => (typeof node === 'number' ? [[path, node]]
+    : (node && typeof node === 'object' ? Object.entries(node).flatMap(([key, child]) => numbersOf(child, `${path}.${key}`)) : []));
+  const basePaths = new Set(numbersOf(config).map(([path]) => path));
+  OCC.ALL_UPGRADE_IDS.forEach((upgradeId) => {
+    const numbers = numbersOf(OCC.applyUpgrades(config, [upgradeId]));
+    numbers.forEach(([path, value]) => {
+      assert.ok(Number.isFinite(value), `${upgradeId} made ${path} = ${value}`);
+      assert.ok(basePaths.has(path), `${upgradeId} added unknown setting ${path}`);
+    });
+  });
 });

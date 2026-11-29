@@ -21,26 +21,31 @@ OCC.railgunSystemChanceFor = function railgunSystemChanceFor(energySpent, energy
   return between(railgun.baseSystemChance, railgun.maxSystemChance, energySpent, railgun.stepFraction);
 };
 
-// A raised shield: stronger and longer with more energy. Shields stay weak against missiles.
-OCC.shieldFor = function shieldFor(energySpent, energyConfig) {
+// Pool added by raising a shield with this much energy (diminishing returns).
+OCC.shieldPoolFor = function shieldPoolFor(energySpent, energyConfig) {
   const shield = energyConfig.shield;
-  const laserReduction = between(shield.baseLaserReduction, shield.maxLaserReduction, energySpent, shield.stepFraction);
-  const durationSeconds = between(shield.baseSeconds, shield.maxSeconds, energySpent, shield.stepFraction);
-  return { laserReduction, missileReduction: laserReduction * shield.missileShare, durationSeconds, remaining: durationSeconds };
+  return between(shield.basePoolAdded, shield.maxPoolAdded, energySpent, shield.stepFraction);
+};
+
+// Raising adds to any existing pool, capped at capacity. shield may be null.
+OCC.raiseShield = function raiseShield(shield, energySpent, energyConfig) {
+  const current = shield ? shield.pool : 0;
+  return { pool: Math.min(energyConfig.shield.poolCapacity, current + OCC.shieldPoolFor(energySpent, energyConfig)) };
 };
 
 // attackKind: 'laser' (lasers and similar, including drone fire) or 'missile'. shield may be null.
-OCC.shieldReduction = function shieldReduction(shield, attackKind) {
+OCC.shieldReduction = function shieldReduction(shield, attackKind, energyConfig) {
   if (!shield) return 0;
-  return attackKind === 'missile' ? shield.missileReduction : shield.laserReduction;
+  const config = energyConfig.shield;
+  const laserReduction = config.fullLaserReduction * (shield.pool / config.poolCapacity);
+  return attackKind === 'missile' ? laserReduction * config.missileShare : laserReduction;
 };
 
-OCC.updateShield = function updateShield(shield, dt, events) {
+// The shield pays for what it blocks; a nearly empty pool collapses.
+OCC.absorbIntoShield = function absorbIntoShield(shield, blockedDamage, energyConfig) {
   if (!shield) return null;
-  const remaining = shield.remaining - dt;
-  if (remaining > 0) return { ...shield, remaining };
-  events.push({ type: 'shieldExpired' });
-  return null;
+  const pool = shield.pool - blockedDamage;
+  return pool < energyConfig.shield.minimumPool ? null : { pool };
 };
 
 // Fraction of stored energy a tap spends, from where in the slot it landed (0 = slot start, 1 = slot end).

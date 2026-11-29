@@ -38,8 +38,8 @@ const UPGRADE_POOLS = {
     { id: 'laserDamage', text: 'LASER +25%', apply: scale('energy.laser.baseDamage', 1.25) },
     { id: 'railgunDamage', text: 'RAIL +25%', apply: compose(scale('energy.railgun.hullDamage', 1.25), scale('energy.railgun.systemDamage', 1.25)) },
     { id: 'railgunChance', text: 'RAIL SYS +10%', apply: add('energy.railgun.baseSystemChance', 0.1, { max: 0.9 }) },
-    { id: 'shieldTime', text: 'SHIELD +2s', apply: compose(add('energy.shield.baseSeconds', 2), add('energy.shield.maxSeconds', 2)) },
-    { id: 'shieldStrength', text: 'SHIELD +8%', apply: add('energy.shield.baseLaserReduction', 0.08, { max: 0.8 }) },
+    { id: 'shieldPool', text: 'SHIELD POOL +25%', apply: compose(scale('energy.shield.basePoolAdded', 1.25), scale('energy.shield.maxPoolAdded', 1.25), scale('energy.shield.poolCapacity', 1.25)) },
+    { id: 'shieldStrength', text: 'SHIELD +10%', apply: add('energy.shield.fullLaserReduction', 0.1, { max: 0.9 }) },
     { id: 'sweetSpot', text: 'PERFECT +5%', apply: add('energy.perfectRampFraction', 0.05, { max: 0.45 }) },
     { id: 'speed.energy', text: 'ENERGY DIAL+', apply: faster('energy') },
     { id: 'speed.main', text: 'COMMAND DIAL+', apply: faster('main') },
@@ -63,6 +63,8 @@ const UPGRADE_POOLS = {
     { id: 'speed.salvage', text: 'SALVAGE DIAL+', apply: faster('salvage') },
   ],
 };
+
+OCC.ALL_UPGRADE_IDS = Object.values(UPGRADE_POOLS).flat().map((upgrade) => upgrade.id);
 
 const UPGRADES_BY_ID = Object.fromEntries(Object.values(UPGRADE_POOLS).flat().map((upgrade) => [upgrade.id, upgrade]));
 

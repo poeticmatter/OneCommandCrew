@@ -50,7 +50,7 @@ function drawEnemyPanel(ctx, view) {
   if (enemyDrones > 0) OCC.drawText(ctx, `enemy drones ${enemyDrones}`, 44, OCC.WORLD.enemyDroneY, { size: 16, color: OCC.THEME.units.enemy, align: 'left', weight: 700 });
 }
 
-// The raised shield: a bar draining with its remaining time, labelled with its strength.
+// The shield pool: a bar that empties as it absorbs hits, labelled with its current strength.
 function drawShieldRow(ctx, view) {
   const { combat, layout } = view;
   const { shield } = combat.player;
@@ -60,8 +60,11 @@ function drawShieldRow(ctx, view) {
     OCC.drawText(ctx, 'NO SHIELD', 360, bar.y + bar.height / 2 + 1, { size: 17, color: OCC.THEME.palette.muted });
     return;
   }
-  OCC.drawBar(ctx, bar, shield.remaining / shield.durationSeconds, { fill: OCC.dimColor(OCC.THEME.shield.laser, 0.35), border: OCC.THEME.shield.laser });
-  const text = `SHIELD ${Math.round(shield.laserReduction * 100)}% laser · ${Math.round(shield.missileReduction * 100)}% missile · ${shield.remaining.toFixed(1)}s`;
+  const shieldConfig = view.config.energy.shield;
+  OCC.drawBar(ctx, bar, shield.pool / shieldConfig.poolCapacity, { fill: OCC.dimColor(OCC.THEME.shield.laser, 0.35), border: OCC.THEME.shield.laser });
+  const laser = Math.round(OCC.shieldReduction(shield, 'laser', view.config.energy) * 100);
+  const missile = Math.round(OCC.shieldReduction(shield, 'missile', view.config.energy) * 100);
+  const text = `SHIELD ${laser}% laser · ${missile}% missile · ${OCC.formatNumber(shield.pool)}`;
   OCC.drawText(ctx, text, 360, bar.y + bar.height / 2 + 1, { size: 17, color: OCC.THEME.palette.white });
 }
 

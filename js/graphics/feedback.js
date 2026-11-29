@@ -87,6 +87,10 @@ function onDroneShot(event, game, previousCombat) {
   const color = OCC.THEME.units[event.owner];
   game.sfx.droneShot();
   OCC.addShot(game.effects, { from, to, color, width: 4, travelSeconds: 0.08, onArrive: () => {} });
+  if (event.isShooterDestroyed) {
+    OCC.addBurst(game.effects, { x: from.x, y: from.y, color, count: 18, speed: 450 });
+    OCC.addPop(game.effects, { x: from.x, y: from.y - 24, text: 'DRONE LOST', color: OCC.THEME.palette.danger, size: 26 });
+  }
   if (event.targetKind !== 'hull') {
     OCC.addBurst(game.effects, { x: to.x, y: to.y, color, count: 14, speed: 400 });
     const text = { missile: 'SHOT DOWN', drone: 'DRONE DOWN', disruptor: 'DISRUPTOR DOWN' }[event.targetKind];

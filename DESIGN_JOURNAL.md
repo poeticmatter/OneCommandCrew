@@ -691,3 +691,42 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** The ramp covers the 15% of the slot just before the middle (35% → 50% of the slot), spending linearly from 100% down to 50%. The PERFECT +5% upgrade widens the ramp (max 45%). Feedback: "KEPT ⚡x" pop, and "PERFECT" when within 3% of the best saving.
 - **By:** CLAUDE
 - **Notes:** The wheel band brightens and thickens toward the middle to show the gradient.
+
+### 2026-11-29 22:01 — [DESIGN] — Playtest notes (run log, victory 3:23)
+- **Decision:** The shield should not expire: you put it up and it only shrinks when it absorbs hits. The laser doesn't compare well to the railgun. Friendly interceptors are too strong against enemy missiles and should die more.
+- **By:** HUMAN
+- **Notes:** Claude's read of the log: drones did 65% of all damage (1.1M of 1.7M) with only 2 losses; they shot down all 39 enemy missiles. Shields prevented 17% of incoming damage.
+
+### 2026-11-29 22:01 — [DESIGN] — Shield is a pool whose strength shrinks as it empties
+- **Decision:** Energy buys an absorb pool. Its block % scales with how full the pool is, so it weakens hit by hit; what it blocks comes out of the pool. Never expires on time.
+- **By:** HUMAN-CHOSE
+- **Options considered:** pool with fixed % / **pool with shrinking % (chosen)** / strength decays per hit / hit charges
+- **Notes:**
+
+### 2026-11-29 22:01 — [DESIGN] — Re-raising adds to the pool
+- **Decision:** Raising a shield while one is up tops the pool up (capped).
+- **By:** HUMAN-CHOSE
+- **Options considered:** **adds to the pool (chosen)** / replaces it / keeps the stronger
+- **Notes:**
+
+### 2026-11-29 22:01 — [DESIGN] — Laser sweeps the field; Railgun hull damage cut
+- **Decision:** Laser still hits the hull and also destroys up to N enemy missiles/drones (missiles first), N growing with energy. Railgun's hull damage is lowered so it's about systems.
+- **By:** HUMAN-CHOSE
+- **Options considered:** hull specialist / **field sweeper (chosen)** / **nerf Railgun (chosen)** / hull specialist + nerf. Sweep form: **hull + sweeps N (chosen)** / sweep or hull / sweeps everything.
+- **Notes:** Starlight picked options 2 + 3 together.
+
+### 2026-11-29 22:01 — [DESIGN] — Friendly drones die to missile blasts and to enemy lasers (shield-dependent)
+- **Decision:** Shooting down a missile has a chance to destroy the drone too. Each enemy laser shot can also kill a drone, with a chance based on your shields: the higher your shield, the less likely.
+- **By:** HUMAN-MODIFIED
+- **Options considered:** limited shots / **kills cost them (chosen)** / **enemy lasers kill one (chosen, modified)** / wear out over time
+- **Notes:** Starlight combined 2 + 3 and added the shield-based chance.
+
+### 2026-11-29 22:01 — [DESIGN] — Numbers for this change (FOR REVIEW)
+- **Decision:**
+  - Shield pool added: 8,000 at 0 energy → up to 30,000 (step 0.35); capacity 30,000; blocks 75% of lasers × (pool / capacity), missiles at 40% of that; a pool under 300 collapses.
+  - Laser sweep: 1 target + 1 per 2 energy. Swept missiles/drones drop materials like other wrecks.
+  - Railgun hull damage 25,000 → 8,000 (system damage unchanged at 50,000).
+  - Drone blast death: 50% per missile shot down. Enemy laser kills one of your drones with chance (1 − current laser shield %); with no shield, every laser shot kills one.
+  - Upgrades reworked: SHIELD +2s → SHIELD POOL +25% (pool and capacity); SHIELD +8% → SHIELD +10% (full-pool strength, max 90%).
+- **By:** CLAUDE
+- **Notes:** Also fixed two run-log display bugs (raw fractional energy; "1:60.0" clock).

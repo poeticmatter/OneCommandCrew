@@ -29,9 +29,22 @@ Object.assign(OCC.FEEDBACK_HANDLERS, {
   shieldRaised: (event, game) => {
     game.sfx.defenseUp();
     OCC.addFlash(game.effects, OCC.THEME.shield.laser, 0.15);
-    OCC.addPop(game.effects, { x: 360, y: OCC.LAYOUT.shieldRowY - 40, text: `SHIELD ${Math.round(event.laserReduction * 100)}% ${event.durationSeconds.toFixed(0)}s`, color: OCC.THEME.shield.laser, size: 40 });
+    OCC.addPop(game.effects, { x: 360, y: OCC.LAYOUT.shieldRowY - 40, text: `SHIELD ${Math.round(event.laserReduction * 100)}%`, color: OCC.THEME.shield.laser, size: 40 });
   },
-  shieldExpired: (event, game) => game.sfx.defenseDown(),
+  shieldBroken: (event, game) => {
+    game.sfx.defenseDown();
+    OCC.addPop(game.effects, { x: 360, y: OCC.LAYOUT.shieldRowY - 40, text: 'SHIELD BROKEN', color: OCC.THEME.palette.danger, size: 36 });
+  },
+  laserSweep: (event, game) => {
+    OCC.addShot(game.effects, { from: OCC.LAYOUT.playerOrigin, to: { x: event.x, y: event.y }, color: OCC.THEME.weaponShots.laser.color, width: 5, travelSeconds: 0.1, onArrive: () => {
+      OCC.addBurst(game.effects, { x: event.x, y: event.y, color: OCC.THEME.weaponShots.laser.color, count: 14, speed: 450 });
+    } });
+    OCC.addPop(game.effects, { x: event.x, y: event.y - 20, text: event.targetKind === 'missile' ? 'SWEPT' : 'DRONE DOWN', color: OCC.THEME.weaponShots.laser.color, size: 24 });
+  },
+  droneLost: (event, game) => {
+    OCC.addBurst(game.effects, { x: event.x, y: event.y, color: OCC.THEME.units.player, count: 18, speed: 450 });
+    OCC.addPop(game.effects, { x: event.x, y: event.y - 24, text: 'DRONE LOST', color: OCC.THEME.palette.danger, size: 26 });
+  },
   holdStart: (event, game) => game.sfx.holdStart(),
   holdEnd: (event, game) => {
     if (event.id === 'repair' && event.repaired > 0) {
