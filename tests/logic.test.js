@@ -110,3 +110,63 @@ test('run log reports damage the enemy prevented by intercepting your missiles',
   const text = OCC.formatRunLog(runLog, combat, { config });
   assert.match(text, /Enemy prevented \(intercepts\):\s+50,000/);
 });
+
+['materials', 'utility'].forEach((file) => require(`../js/${file}.js`));
+
+function holding(utilityId, overrides = {}) {
+  const combat = OCC.createCombat(config);
+  const base = { ...combat, player: { ...combat.player, ...overrides } };
+  return OCC.startUtility(base, utilityId).state;
+}
+
+test('holding a Utility slot freezes the dial until release', () => {
+  const nav = atPosition(enter(OCC.UTILITY_WHEEL), 0.1);
+  const held = OCC.selectSlot(nav, wheels, config).nav;
+  assert.strictEqual(OCC.updateNav(held, wheels, 1).nav.position, 0.1);
+  assert.strictEqual(OCC.releaseHold(held, wheels, config).nav.wheelId, OCC.MAIN_WHEEL);
+});
+
+test('repairing without materials still works at a fraction of the rate', () => {
+  const damaged = { hull: 10000 };
+  const withMats = OCC.updateUtility(holding('repair', { ...damaged, materials: 100 }), 0.1, config, []);
+  const without = OCC.updateUtility(holding('repair', { ...damaged, materials: 0 }), 0.1, config, []);
+  const ratio = (without.player.hull - 10000) / (withMats.player.hull - 10000);
+  assert.ok(Math.abs(ratio - config.utility.repair.noMaterialsRateFraction) < 0.001);
+});
+
+test('holding Build Ammo spends materials to make missiles', () => {
+  let state = holding('buildAmmo', { materials: 100, ammo: 0 });
+  const events = [];
+  for (let i = 0; i < 20; i++) state = OCC.updateUtility(state, 0.1, config, events);
+  assert.ok(state.player.ammo >= 1);
+  assert.ok(state.player.materials < 100);
+});
+
+test('a longer Disruption charge jams the enemy system for longer', () => {
+  const jamFor = (seconds) => {
+    let state = holding('disruption');
+    state = OCC.updateUtility(state, seconds, config, []);
+    return OCC.endUtility(state, config).events.find((event) => event.type === 'disruptionFired').duration;
+  };
+  assert.ok(jamFor(2) > jamFor(0.5));
+});
+
+test('uncollected materials drift away after their lifetime', () => {
+  let state = OCC.spawnMaterials(OCC.createCombat(config), { x: 360, y: 500, value: 3 });
+  const events = [];
+  state = OCC.updatePickups(state, config.materials.driftLifeSeconds + 0.1, { isCollecting: false, pullMultiplier: 1 }, config, events);
+  assert.strictEqual(state.pickups.length, 0);
+  assert.strictEqual(events[0].type, 'materialsLost');
+});
+
+test('holding Collect pulls materials into the ship', () => {
+  let state = OCC.spawnMaterials(OCC.createCombat(config), { x: 360, y: 500, value: 3 });
+  const before = state.player.materials;
+  for (let i = 0; i < 60; i++) state = OCC.updatePickups(state, 1 / 30, { isCollecting: true, pullMultiplier: 1 }, config, []);
+  assert.strictEqual(state.player.materials, before + 3);
+});
+
+test('repairing at full hull spends no materials', () => {
+  const state = OCC.updateUtility(holding('repair', { materials: 50 }), 0.5, config, []);
+  assert.strictEqual(state.player.materials, 50);
+});

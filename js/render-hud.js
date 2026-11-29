@@ -7,6 +7,7 @@ const EXPOSED_COLOR = '#ffd23f';
 
 function systemStatusText(system, systemId, isLow) {
   if (!OCC.isSystemOnline(system)) return { text: `OFFLINE ${system.offlineTimer.toFixed(0)}s`, color: '#5d6688' };
+  if (OCC.isSystemDisrupted(system)) return { text: `JAMMED ${system.disruptedTimer.toFixed(1)}`, color: '#c9a2ff' };
   if (systemId === 'laser') return { text: `FIRES ${system.chargeTimer.toFixed(1)}`, color: isLow ? '#ff3b3b' : '#e8ecff' };
   return { text: `${system.chargeTimer.toFixed(1)}s`, color: '#aab2d4' };
 }
@@ -68,6 +69,7 @@ function drawPowerRow(ctx, view) {
     let detail = `Lv ${level}`;
     if (systemId === 'shields') detail = `${Math.round(OCC.shieldReduction(power, 'laser', config.power) * 100)}% laser`;
     if (systemId === 'weapons') detail = `×${OCC.weaponMultiplier(power, config.power).toFixed(1)} dmg`;
+    if (systemId === 'mechanics') detail = `×${OCC.utilityMultiplier(power, config.power).toFixed(1)} utility`;
     const fadeMark = !isBoosted && level > 0 ? '↓' : '';
     OCC.drawText(ctx, `${systemId.toUpperCase()} ${level}${fadeMark}`, x + chipWidth / 2, layout.powerRowY - 8, { size: 16, color: '#e8ecff' });
     OCC.drawText(ctx, detail, x + chipWidth / 2, layout.powerRowY + 11, { size: 15, color: '#aab2d4', weight: 600 });
@@ -77,7 +79,7 @@ function drawPowerRow(ctx, view) {
 function drawPlayerPanel(ctx, view) {
   const { config, combat, layout, displayPlayerHull, time } = view;
   const playerDrones = combat.drones.filter((drone) => drone.owner === 'player').length;
-  const status = `MISSILES ×${combat.player.ammo}     DRONES ${playerDrones}/${config.weapons.interceptors.maxActive}`;
+  const status = `MATERIALS ${Math.floor(combat.player.materials)}    MISSILES ×${combat.player.ammo}    DRONES ${playerDrones}/${config.weapons.interceptors.maxActive}`;
   OCC.drawText(ctx, status, 360, layout.playerStatusY, { size: 22, color: '#e8ecff', weight: 700 });
   OCC.drawBar(ctx, layout.playerHullBar, displayPlayerHull / config.player.maxHull, { fill: '#2fd18a' });
   const hullBar = layout.playerHullBar;

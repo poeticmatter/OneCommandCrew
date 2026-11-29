@@ -51,6 +51,10 @@ OCC.shieldReduction = function shieldReduction(power, attackKind, powerConfig) {
   return Math.min(powerConfig.maxShieldReduction, reduction);
 };
 
+OCC.utilityMultiplier = function utilityMultiplier(power, powerConfig) {
+  return 1 + power.levels.mechanics * powerConfig.utilityBoostPerLevel;
+};
+
 OCC.weaponMultiplier = function weaponMultiplier(power, powerConfig) {
   return 1 + power.levels.weapons * powerConfig.weaponDamagePerLevel;
 };

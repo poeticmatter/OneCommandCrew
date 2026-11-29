@@ -20,8 +20,18 @@ function weaponSubLabel(slot, view) {
   return `drones ${activeCount}/${weapons.interceptors.maxActive}`;
 }
 
+function utilitySubLabel(slot, view) {
+  const { config, combat } = view;
+  const { player } = combat;
+  if (slot.utilityId === 'repair') return player.materials >= 1 ? 'uses mats' : `${Math.round(config.utility.repair.noMaterialsRateFraction * 100)}% no mats`;
+  if (slot.utilityId === 'buildAmmo') return `${config.utility.buildAmmo.materialsPerMissile} mats/msl`;
+  if (slot.utilityId === 'collect') return `${combat.pickups.length} on screen`;
+  return 'longer = longer';
+}
+
 function slotSubLabel(slot, view) {
   if (slot.kind === 'fire') return weaponSubLabel(slot, view);
+  if (slot.kind === 'hold') return utilitySubLabel(slot, view);
   if (slot.kind === 'power') return `Lv ${view.combat.player.power.levels[slot.systemId]}`;
   if (slot.kind === 'disabled') return 'soon';
   return '';
@@ -118,6 +128,40 @@ function drawLapMark(ctx, view) {
   ctx.fill();
 }
 
+function holdReadout(utility, view) {
+  const { config, combat } = view;
+  if (utility.activeId === 'repair') return { big: `+${OCC.formatNumber(utility.repaired)}`, small: 'repairing' };
+  if (utility.activeId === 'buildAmmo') {
+    const isFull = combat.player.ammo >= config.player.maxMissileAmmo;
+    const isStalled = combat.player.materials < 1;
+    return { big: `×${combat.player.ammo}`, small: isFull ? 'ammo full' : (isStalled ? 'no materials' : 'building'), progress: utility.ammoProgress };
+  }
+  if (utility.activeId === 'collect') return { big: `+${utility.collected}`, small: 'tractor beam' };
+  const charge = utility.heldSeconds * OCC.utilityMultiplier(combat.player.power, config.power);
+  const disruptionConfig = config.utility.disruption;
+  const duration = Math.min(disruptionConfig.maxDisableSeconds, charge * disruptionConfig.disableSecondsPerChargeSecond);
+  return { big: `${duration.toFixed(1)}s`, small: 'release to fire', progress: duration / disruptionConfig.maxDisableSeconds };
+}
+
+function drawHoldProgress(ctx, utility, view, { x, y, radius }) {
+  const readout = holdReadout(utility, view);
+  const color = OCC.currentSlot(view.nav, view.wheels).color;
+  if (readout.progress !== undefined) {
+    ctx.beginPath();
+    ctx.arc(x, y, radius, -Math.PI / 2, -Math.PI / 2 + Math.min(1, readout.progress) * Math.PI * 2);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 10;
+    ctx.stroke();
+  }
+  const pulse = 1 + Math.sin(view.time * 12) * 0.04;
+  ctx.save();
+  ctx.translate(x, y - 10);
+  ctx.scale(pulse, pulse);
+  OCC.drawText(ctx, readout.big, 0, 0, { size: 40, color });
+  ctx.restore();
+  OCC.drawText(ctx, readout.small, x, y + 32, { size: 17, color: '#aab2d4', weight: 600 });
+}
+
 function drawCenter(ctx, wheel, view) {
   const { layout, nav, effects, config } = view;
   const { x, y } = layout.wheelCenter;
@@ -130,6 +174,11 @@ function drawCenter(ctx, wheel, view) {
   ctx.lineWidth = 4;
   ctx.stroke();
 
+  const { utility } = view.combat.player;
+  if (nav.isHolding && utility) {
+    drawHoldProgress(ctx, utility, view, { x, y, radius });
+    return;
+  }
   if (wheel.hasLapMark) {
     const pending = Math.min(config.power.maxLevel, config.power.baseLevelsPerPick + nav.lapsPassed);
     OCC.drawText(ctx, `+${pending}`, x, y - 10, { size: 54, color: wheel.color });

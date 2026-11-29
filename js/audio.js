@@ -122,6 +122,19 @@ OCC.createSfx = function createSfx() {
     droneShot() {
       tone({ type: 'square', from: 1800, to: 900, duration: 0.04, volume: 0.05 });
     },
+    holdStart() {
+      tone({ type: 'sine', from: 220, to: 330, duration: 0.15, volume: 0.15 });
+    },
+    collectBlip() {
+      tone({ type: 'sine', from: 1200, to: 1800, duration: 0.05, volume: 0.08 });
+    },
+    ammoBuilt() {
+      tone({ type: 'square', from: 660, to: 990, duration: 0.08, volume: 0.12 });
+    },
+    disruption(strength) {
+      tone({ type: 'sawtooth', from: 2000, to: 80, duration: 0.3 + strength * 0.5, volume: 0.2 });
+      noise({ duration: 0.3 + strength * 0.4, volume: 0.25, filterFrom: 9000, filterTo: 300 });
+    },
     win() {
       [523, 659, 784, 1046].forEach((frequency, i) => tone({ type: 'square', from: frequency, duration: 0.25, volume: 0.15, delay: i * 0.12 }));
     },

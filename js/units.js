@@ -3,6 +3,43 @@ window.OCC = window.OCC || {};
 
 const OPPONENT = { player: 'enemy', enemy: 'player' };
 
+// World positions (720×1280 design space). Game rules use them for drops and tractor pulls; rendering draws them.
+OCC.WORLD = {
+  playerDroneY: 985,
+  enemyDroneY: 300,
+  playerShip: { x: 360, y: 1100 },
+  enemyHullTop: { y: 90, left: 200, right: 520 },
+};
+
+const DRONE_SPACING = 70;
+const MISSILE_LANE_LEFT = 170;
+const MISSILE_LANE_WIDTH = 380;
+const MISSILE_PATH = {
+  player: { fromY: 960, toY: 100 },
+  enemy: { fromY: 320, toY: 1090 },
+};
+OCC.dronePosition = function dronePosition(combat, droneId) {
+  const drone = combat.drones.find((candidate) => candidate.id === droneId);
+  if (!drone) return null;
+  const squad = combat.drones.filter((candidate) => candidate.owner === drone.owner);
+  const index = squad.findIndex((candidate) => candidate.id === droneId);
+  const y = drone.owner === 'player' ? OCC.WORLD.playerDroneY : OCC.WORLD.enemyDroneY;
+  return { x: 360 + (index - (squad.length - 1) / 2) * DRONE_SPACING, y };
+};
+
+OCC.missileLaneX = function missileLaneX(lane) {
+  return MISSILE_LANE_LEFT + lane * MISSILE_LANE_WIDTH;
+};
+
+OCC.missilePosition = function missilePosition(missile) {
+  const path = MISSILE_PATH[missile.owner];
+  const progress = Math.min(1, missile.age / missile.flightSeconds);
+  // Ease-in so missiles accelerate toward the target.
+  const eased = progress * progress;
+  return { x: OCC.missileLaneX(missile.lane), y: path.fromY + (path.toY - path.fromY) * eased };
+};
+
+
 OCC.createMissile = function createMissile(state, { owner, damage, systemShare, flightSeconds, isSweetSpot }) {
   const missile = { id: state.nextId, owner, damage, systemShare, flightSeconds, isSweetSpot, age: 0, lane: Math.random() };
   return { ...state, nextId: state.nextId + 1, missiles: [...state.missiles, missile] };
@@ -45,13 +82,14 @@ function resolveDroneShot(state, drone) {
     const target = mostAdvanced(state.missiles.filter((missile) => missile.owner === opponent));
     if (target) {
       const missiles = state.missiles.filter((missile) => missile.id !== target.id);
-      return { state: { ...state, missiles }, shot: { targetKind: 'missile', targetId: target.id, missileDamage: target.damage } };
+      return { state: { ...state, missiles }, shot: { targetKind: 'missile', targetId: target.id, missileDamage: target.damage, ...OCC.missilePosition(target) } };
     }
   } else {
     const target = state.drones.find((other) => other.owner === opponent);
     if (target) {
+      const position = OCC.dronePosition(state, target.id);
       const drones = state.drones.filter((other) => other.id !== target.id);
-      return { state: { ...state, drones }, shot: { targetKind: 'drone', targetId: target.id } };
+      return { state: { ...state, drones }, shot: { targetKind: 'drone', targetId: target.id, ...position } };
     }
   }
   return { state, shot: { targetKind: 'hull' } };

@@ -7,13 +7,23 @@ OCC.createEnemy = function createEnemy(enemyConfig) {
   const systems = {};
   OCC.ENEMY_SYSTEMS.forEach((systemId) => {
     const systemConfig = enemyConfig.systems[systemId];
-    systems[systemId] = { hp: systemConfig.maxHp, chargeTimer: systemConfig.chargeSeconds, offlineTimer: 0 };
+    systems[systemId] = { hp: systemConfig.maxHp, chargeTimer: systemConfig.chargeSeconds, offlineTimer: 0, disruptedTimer: 0 };
   });
   return { hull: enemyConfig.maxHull, systems, exposedId: 'laser', exposedTimer: enemyConfig.exposedSwapSeconds };
 };
 
 OCC.isSystemOnline = function isSystemOnline(system) {
   return system.offlineTimer <= 0;
+};
+
+// Disrupted systems are online (damageable, can be exposed) but don't charge or act.
+OCC.isSystemDisrupted = function isSystemDisrupted(system) {
+  return system.disruptedTimer > 0;
+};
+
+OCC.disruptSystem = function disruptSystem(enemy, systemId, durationSeconds) {
+  const system = enemy.systems[systemId];
+  return { ...enemy, systems: { ...enemy.systems, [systemId]: { ...system, disruptedTimer: Math.max(system.disruptedTimer, durationSeconds) } } };
 };
 
 OCC.systemEffectiveness = function systemEffectiveness(enemy, systemId, enemyConfig) {
@@ -50,8 +60,14 @@ function updateSystems(enemy, dt, enemyConfig, events) {
         systems[systemId] = { ...system, offlineTimer };
         return;
       }
-      systems[systemId] = { hp: systemConfig.maxHp * enemyConfig.rebootHpFraction, chargeTimer: systemConfig.chargeSeconds, offlineTimer: 0 };
+      systems[systemId] = { hp: systemConfig.maxHp * enemyConfig.rebootHpFraction, chargeTimer: systemConfig.chargeSeconds, offlineTimer: 0, disruptedTimer: 0 };
       events.push({ type: 'systemRebooted', systemId });
+      return;
+    }
+    if (OCC.isSystemDisrupted(system)) {
+      const disruptedTimer = system.disruptedTimer - dt;
+      systems[systemId] = { ...system, disruptedTimer: Math.max(0, disruptedTimer) };
+      if (disruptedTimer <= 0) events.push({ type: 'disruptionEnded', systemId });
       return;
     }
     const chargeTimer = system.chargeTimer - dt;

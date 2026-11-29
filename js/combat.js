@@ -6,10 +6,14 @@ OCC.createCombat = function createCombat(config) {
     elapsed: 0,
     outcome: null, // null | 'won' | 'lost'
     nextId: 1,
-    player: { hull: config.player.maxHull, ammo: config.player.startingMissileAmmo, power: OCC.createPower() },
+    player: {
+      hull: config.player.maxHull, ammo: config.player.startingMissileAmmo, materials: config.materials.starting,
+      power: OCC.createPower(), utility: null, // utility: the Utility action being held, if any
+    },
     enemy: OCC.createEnemy(config.enemy),
     missiles: [], // { id, owner, damage, systemShare, flightSeconds, age, lane, isSweetSpot }
     drones: [], // { id, owner, fireTimer }
+    pickups: [], // { id, x, y, vx, vy, value, age, ... } collectable materials
   };
 };
 
@@ -81,7 +85,7 @@ function resolveMissileArrivals(state, arrived, config, events) {
     }
     const systemDamage = Math.round(missile.damage * missile.systemShare);
     const hit = hitEnemy(next, { hullDamage: missile.damage - systemDamage, systemDamage }, config, events);
-    events.push({ type: 'missileImpact', owner: 'player', damage: missile.damage, hullDamage: hit.totalHullDamage, systemId: hit.systemId, isSweetSpot: missile.isSweetSpot, lane: missile.lane, hullAfter: hit.state.enemy.hull });
+    events.push({ type: 'missileImpact', owner: 'player', damage: missile.damage, hullDamage: hit.totalHullDamage, systemDamage, systemId: hit.systemId, isSweetSpot: missile.isSweetSpot, lane: missile.lane, hullAfter: hit.state.enemy.hull });
     next = hit.state;
   });
   return next;
@@ -108,11 +112,56 @@ function resolveDroneHullShots(state, droneEvents, config, events) {
   return next;
 }
 
+// --- Materials -----------------------------------------------------------
+
+function randomHullPoint() {
+  const { left, right, y } = OCC.WORLD.enemyHullTop;
+  return { x: left + Math.random() * (right - left), y };
+}
+
+// Hits on the enemy knock debris loose; shot-down missiles and destroyed drones (either side) leave salvage.
+function dropFor(event, config) {
+  const materials = config.materials;
+  const fromDamage = (hullDamage, systemDamage) => OCC.materialsFromDamage(hullDamage, materials.hullDamagePerMaterial)
+    + OCC.materialsFromDamage(systemDamage || 0, materials.systemDamagePerMaterial);
+  if (event.type === 'playerFire') return { ...randomHullPoint(), value: fromDamage(event.hullDamage, event.systemDamage) };
+  if (event.type === 'missileImpact' && event.owner === 'player') {
+    return { x: OCC.missileLaneX(event.lane), y: OCC.WORLD.enemyHullTop.y, value: fromDamage(event.hullDamage, event.systemDamage) };
+  }
+  if (event.type !== 'droneShot') return null;
+  if (event.targetKind === 'missile') return { x: event.x, y: event.y, value: materials.fromDestroyedMissile };
+  if (event.targetKind === 'drone') return { x: event.x, y: event.y, value: materials.fromDestroyedDrone };
+  if (event.owner === 'player') return { ...randomHullPoint(), value: fromDamage(event.damage, 0) };
+  return null;
+}
+
+OCC.spawnDrops = function spawnDrops(state, events, config) {
+  return events.reduce((next, event) => {
+    const drop = dropFor(event, config);
+    return drop ? OCC.spawnMaterials(next, drop) : next;
+  }, state);
+};
+
+function updateMaterials(state, dt, config, events) {
+  const { utility } = state.player;
+  const isCollecting = Boolean(utility) && utility.activeId === 'collect';
+  const pullMultiplier = OCC.utilityMultiplier(state.player.power, config.power);
+  const pickupEvents = [];
+  const next = OCC.updatePickups(state, dt, { isCollecting, pullMultiplier }, config, pickupEvents);
+  events.push(...pickupEvents);
+  const collected = pickupEvents.filter((event) => event.type === 'materialsCollected').reduce((total, event) => total + event.value, 0);
+  if (!isCollecting || collected === 0) return next;
+  return { ...next, player: { ...next.player, utility: { ...next.player.utility, collected: next.player.utility.collected + collected } } };
+}
+
+// --- Tick ------------------------------------------------------------------
+
 OCC.updateCombat = function updateCombat(state, dt, config) {
   if (state.outcome) return { state, events: [] };
   const events = [];
   let next = { ...state, elapsed: state.elapsed + dt };
   next = { ...next, player: { ...next.player, power: OCC.updatePowerFade(next.player.power, dt, config.power) } };
+  next = OCC.updateUtility(next, dt, config, events);
 
   const enemyEvents = [];
   next = { ...next, enemy: OCC.updateEnemy(next.enemy, dt, config.enemy, enemyEvents) };
@@ -128,6 +177,8 @@ OCC.updateCombat = function updateCombat(state, dt, config) {
 
   const { inFlight, arrived } = OCC.advanceMissiles(next.missiles, dt);
   next = resolveMissileArrivals({ ...next, missiles: inFlight }, arrived, config, events);
+  next = OCC.spawnDrops(next, events, config);
+  next = updateMaterials(next, dt, config, events);
   return { state: withOutcome(next, events), events };
 };
 
@@ -174,8 +225,8 @@ const PLAYER_WEAPONS = {
 
 OCC.applyFire = function applyFire(state, weaponId, isSweetSpot, config) {
   const events = [];
-  const next = PLAYER_WEAPONS[weaponId](state, isSweetSpot, config, events);
-  return { state: withOutcome(next, events), events };
+  const fired = PLAYER_WEAPONS[weaponId](state, isSweetSpot, config, events);
+  return { state: withOutcome(OCC.spawnDrops(fired, events, config), events), events };
 };
 
 OCC.applyPower = function applyPower(state, systemId, lapsPassed, config) {

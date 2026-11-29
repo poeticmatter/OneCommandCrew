@@ -77,7 +77,19 @@ window.OCC = window.OCC || {};
       recordEntries([{ type: 'enter', wheelTitle: wheels[action.target].title }]);
       return;
     }
+    if (action.kind === 'hold') {
+      applyCombatResult(OCC.startUtility(game.combat, action.utilityId));
+      return;
+    }
     applyCombatResult(performAction(action));
+  }
+
+  function onRelease() {
+    if (game.screen !== 'playing' || !game.nav.isHolding) return;
+    const { nav } = OCC.releaseHold(game.nav, wheels, config);
+    game.nav = nav;
+    game.effects.wheelPunch = 1;
+    applyCombatResult(OCC.endUtility(game.combat, config));
   }
 
   function onPress() {
@@ -150,6 +162,7 @@ window.OCC = window.OCC || {};
         'Tap when the dial is on what you want.',
         'WEAPONS: tap at the very end of a slot for ×2.',
         'POWER: every lap past the mark adds boost.',
+        'UTILITY: hold. Release to finish.',
         'Every action returns you to COMMAND.',
       ],
       color: '#e8ecff', time: view.time,
@@ -185,10 +198,18 @@ window.OCC = window.OCC || {};
     event.preventDefault();
     onPress();
   });
+  window.addEventListener('pointerup', onRelease);
+  window.addEventListener('pointercancel', onRelease);
+  window.addEventListener('blur', onRelease);
   window.addEventListener('keydown', (event) => {
     if (event.code !== 'Space' || event.repeat) return;
     event.preventDefault();
     onPress();
+  });
+  window.addEventListener('keyup', (event) => {
+    if (event.code !== 'Space') return;
+    event.preventDefault();
+    onRelease();
   });
   requestAnimationFrame(frame);
 })();

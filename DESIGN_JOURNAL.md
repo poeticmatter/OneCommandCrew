@@ -399,3 +399,55 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** Dial needle sweeps continuously; current slot lifts and glows; tick on each slot boundary (kept). Weapons slots show a white sweet-spot band at their end; "PERFECT ×2" pop + chime. Power wheel shows a lap-mark triangle at the top, a big "+N" pending boost in the center, and a chime that rises with each lap. Main wheel shows UTILITY / UPGRADES greyed "soon" (tap = dud sound). Enemy panel: hull bar + three system rows (HP bar, charge bar, timer, OFFLINE state, yellow EXPOSED frame). Laser countdown keeps the beeps, pulse and red vignette. Missiles and drones are drawn as simple shapes on the field; drone shots draw short tracer lines. Player panel: ammo/drones, hull, three Power chips with live effect (% laser shield, damage multiplier) and a ↓ fade marker. Run log rewritten with offense by weapon, perfect hits, system damage, interception both ways, shield prevention by attack type, power picks/peak/time boosted, and wait times inside each wheel.
 - **By:** CLAUDE
 - **Notes:** Built on the existing feel work per Starlight's instruction.
+
+### 2026-11-29 15:28 — [DESIGN] — Sweet spot widened to 15%
+- **Decision:** The perfect-hit window is the last 15% of a weapon slot (was 5%).
+- **By:** HUMAN
+- **Notes:** After Claude flagged that 5% at 0.9 s/slot was ~45 ms.
+
+### 2026-11-29 15:28 — [DESIGN] — Materials drop from hits and from wrecks
+- **Decision:** Hull/system hits on the enemy knock materials loose, and shot-down missiles and destroyed drones (both sides) leave salvage.
+- **By:** HUMAN-CHOSE
+- **Options considered:** chunks knocked off by hits / wrecks of kills / **both (chosen)** / independent drifting field
+- **Notes:**
+
+### 2026-11-29 15:28 — [DESIGN] — Materials drift away
+- **Decision:** Uncollected materials float away and are lost after a while.
+- **By:** HUMAN-CHOSE
+- **Options considered:** **drift away (chosen)** / stay until collected
+- **Notes:**
+
+### 2026-11-29 15:28 — [DESIGN] — Build Ammo is a Utility hold action
+- **Decision:** Missile ammo is built by holding a Utility slot, which spends materials; it lives next to Repair.
+- **By:** HUMAN
+- **Notes:** Starlight rejected Claude's options (one shared pool / auto-split on collect / ammo is materials) and gave this instead. Clarified as HUMAN-CHOSE: options were **add a slot to Utility (chosen)** / rename Utility to Mechanics / new separate Mechanics wheel.
+
+### 2026-11-29 15:28 — [DESIGN] — Utility slot order
+- **Decision:** Repair · Ammo · Collect · Disrupt.
+- **By:** HUMAN-CHOSE
+- **Options considered:** Collect·Repair·Ammo·Disrupt / **Repair·Ammo·Collect·Disrupt (chosen)** / Repair·Collect·Ammo·Disrupt
+- **Notes:**
+
+### 2026-11-29 15:28 — [DESIGN] — Disruption: longer charge = longer jam
+- **Decision:** Any charge works; the disable duration scales with charge time, up to a cap.
+- **By:** HUMAN-CHOSE
+- **Options considered:** must fully charge / **longer = longer (chosen)** / threshold + bonus
+- **Notes:**
+
+### 2026-11-29 15:28 — [DESIGN] — Phase 2 placeholder rules and numbers (FOR REVIEW)
+- **Decision:**
+  - Utility lap 3.6 s; dial starts on Repair. Holding freezes the dial; release returns to COMMAND.
+  - Repair: 2,500 hull/s, ramping ×(1 + 0.5 × seconds held) up to ×3; costs 4 materials/s; no materials → 20% rate; no cost at full hull.
+  - Build Ammo: 1 missile per 1.2 s held, 8 materials each; stops if materials run out or ammo is full (12).
+  - Collect: pulls every pickup on screen toward the ship (up to 900 px/s); materials only count once they reach the ship.
+  - Disruption: jam = 2.5 s per second charged, max 12 s, random online target. Jammed systems pause charging but can still be damaged and exposed.
+  - Mechanics power: +10% per level to all four Utility actions.
+  - Drops: 1 material per 12,000 hull damage and per 8,000 system damage (fraction = chance of one more); 3 per destroyed missile; 4 per destroyed drone; your drones' hull hits also drop. Start with 10 materials.
+  - Drift: pickups scatter, then drift sideways and vanish after 12 s (blinking in the last 3 s).
+- **By:** CLAUDE
+- **Notes:**
+
+### 2026-11-29 15:28 — [DEV] — Phase 2 build
+- **Decision:** Utility enabled on COMMAND. Press-and-hold input (pointer/Space down = press, up = release; window blur also releases). Center of the wheel shows a live readout while holding (hull repaired, ammo + build ring, materials collected, jam seconds + charge ring). Pickups are spinning cyan squares with tractor lines while pulled. Jammed enemy systems show "JAMMED x.x" in purple; disruption fires a purple beam to the system row. HUD shows materials. Run log adds a Materials & Utility section (collected, drifted away, spent on repair/ammo, holds per action, jam seconds per system) and Utility wait time.
+- **By:** CLAUDE
+- **Notes:**

@@ -42,7 +42,7 @@ function onPlayerFire(event, game) {
 
 function onMissileImpact(event, game) {
   const { config, effects, sfx } = game;
-  const x = 170 + event.lane * 380;
+  const x = OCC.missileLaneX(event.lane);
   if (event.owner === 'player') {
     sfx.enemyHit(2, false);
     OCC.addShake(effects, config.feel.shakeByWeapon.missile * (event.isSweetSpot ? 1.5 : 1));
@@ -155,6 +155,37 @@ const COMBAT_EVENT_HANDLERS = {
     game.sfx.countdownBeep(isUrgent);
     if (isUrgent) game.effects.wheelPunch = 1;
   },
+  utilityStart: (event, game) => game.sfx.holdStart(),
+  utilityEnd: (event, game) => {
+    if (event.utilityId === 'repair' && event.repaired > 0) {
+      OCC.addPop(game.effects, { x: 360, y: OCC.LAYOUT.playerHullBar.y - 20, text: `+${OCC.formatNumber(event.repaired)} HULL`, color: '#2fd18a', size: 40 });
+    }
+  },
+  ammoBuilt: (event, game) => {
+    game.sfx.ammoBuilt();
+    OCC.addPop(game.effects, { x: 360, y: OCC.LAYOUT.playerStatusY - 20, text: '+1 MISSILE', color: '#ffb000', size: 32 });
+  },
+  materialsCollected: (event, game) => {
+    game.sfx.collectBlip();
+    OCC.addPop(game.effects, { x: 200, y: OCC.LAYOUT.playerStatusY - 20, text: `+${event.value}`, color: '#3fd0ff', size: 28 });
+  },
+  materialsLost: () => {},
+  disruptionFired: (event, game) => {
+    const maxSeconds = game.config.utility.disruption.maxDisableSeconds;
+    game.sfx.disruption(event.duration / maxSeconds);
+    if (!event.systemId) {
+      OCC.addPop(game.effects, { x: 360, y: 900, text: 'NO TARGET', color: '#8890b0', size: 36 });
+      return;
+    }
+    const to = { x: 360, y: systemRowY(event.systemId) };
+    OCC.addShot(game.effects, { from: OCC.LAYOUT.playerOrigin, to, color: '#c9a2ff', width: 14, travelSeconds: 0.15, onArrive: () => {
+      OCC.addShake(game.effects, 0.2 + 0.4 * (event.duration / maxSeconds));
+      OCC.addFlash(game.effects, '#c9a2ff', 0.25);
+      OCC.addBurst(game.effects, { x: to.x, y: to.y, color: '#c9a2ff', count: 30, speed: 700 });
+      OCC.addPop(game.effects, { x: to.x, y: to.y + 30, text: `JAMMED ${event.duration.toFixed(1)}s`, color: '#c9a2ff', size: 38 });
+    } });
+  },
+  disruptionEnded: (event, game) => game.sfx.enemySwap(),
   won: (event, game) => game.sfx.win(),
   lost: (event, game) => game.sfx.lose(),
 };

@@ -4,6 +4,7 @@ window.OCC = window.OCC || {};
 OCC.MAIN_WHEEL = 'main';
 OCC.WEAPONS_WHEEL = 'weapons';
 OCC.POWER_WHEEL = 'power';
+OCC.UTILITY_WHEEL = 'utility';
 
 function lapSecondsFor(config, wheelId) {
   const seconds = config.wheel.secondsPerLapByWheel[wheelId];
@@ -18,7 +19,7 @@ OCC.buildWheels = function buildWheels(config) {
       slots: [
         { kind: 'enter', target: OCC.WEAPONS_WHEEL, label: 'WEAPONS', color: '#ff4d6d' },
         { kind: 'enter', target: OCC.POWER_WHEEL, label: 'POWER', color: '#ffd23f' },
-        { kind: 'disabled', label: 'UTILITY', color: '#3fd0ff' },
+        { kind: 'enter', target: OCC.UTILITY_WHEEL, label: 'UTILITY', color: '#3fd0ff' },
         { kind: 'disabled', label: 'UPGRADES', color: '#c9a2ff' },
       ],
     },
@@ -41,12 +42,22 @@ OCC.buildWheels = function buildWheels(config) {
         { kind: 'power', systemId: 'mechanics', label: 'MECHANICS', color: '#3fd0ff' },
       ],
     },
+    [OCC.UTILITY_WHEEL]: {
+      id: OCC.UTILITY_WHEEL, title: 'UTILITY', color: '#3fd0ff', hint: 'hold', lapSeconds: lapSecondsFor(config, OCC.UTILITY_WHEEL),
+      slots: [
+        { kind: 'hold', utilityId: 'repair', label: 'REPAIR', color: '#2fd18a' },
+        { kind: 'hold', utilityId: 'buildAmmo', label: 'AMMO', color: '#ffb000' },
+        { kind: 'hold', utilityId: 'collect', label: 'COLLECT', color: '#3fd0ff' },
+        { kind: 'hold', utilityId: 'disruption', label: 'DISRUPT', color: '#c9a2ff' },
+      ],
+    },
   };
 };
 
 // position: 0..1 around the current wheel, starting at the top (the lap mark).
 OCC.createNav = function createNav() {
-  return { wheelId: OCC.MAIN_WHEEL, position: 0, mainPosition: 0, lapsPassed: 0, holdTimer: 0 };
+  // isHolding: a Utility slot is being held; the dial is frozen until release.
+  return { wheelId: OCC.MAIN_WHEEL, position: 0, mainPosition: 0, lapsPassed: 0, holdTimer: 0, isHolding: false };
 };
 
 OCC.slotIndexAt = function slotIndexAt(position, slotCount) {
@@ -67,6 +78,7 @@ OCC.currentSlot = function currentSlot(nav, wheels) {
 
 // Advances the dial. Events: 'step' when it crosses into a new slot, 'lap' when it passes the mark.
 OCC.updateNav = function updateNav(nav, wheels, dt) {
+  if (nav.isHolding) return { nav, events: [] };
   if (nav.holdTimer > 0) {
     return { nav: { ...nav, holdTimer: Math.max(0, nav.holdTimer - dt) }, events: [] };
   }
@@ -96,7 +108,15 @@ OCC.selectSlot = function selectSlot(nav, wheels, config) {
     const entered = { ...nav, wheelId: slot.target, position: 0, mainPosition: nav.position, lapsPassed: 0, holdTimer: holdSeconds };
     return { nav: entered, action: slot };
   }
+  if (slot.kind === 'hold') return { nav: { ...nav, isHolding: true }, action: slot };
   const inSlot = OCC.positionInSlot(nav.position, wheel.slots.length);
   const isSweetSpot = Boolean(wheel.hasSweetSpots) && inSlot >= 1 - config.weapons.sweetSpotFraction;
   return { nav: returnToMain(nav, holdSeconds), action: { ...slot, isSweetSpot, lapsPassed: nav.lapsPassed } };
+};
+
+// Release of a held Utility slot. Returns { nav, action } where action is the slot that was held, or null.
+OCC.releaseHold = function releaseHold(nav, wheels, config) {
+  if (!nav.isHolding) return { nav, action: null };
+  const slot = OCC.currentSlot(nav, wheels);
+  return { nav: { ...returnToMain(nav, config.wheel.selectHoldSeconds), isHolding: false }, action: slot };
 };

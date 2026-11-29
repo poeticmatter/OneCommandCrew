@@ -7,7 +7,7 @@ OCC.CONFIG = {
   wheel: {
     // Seconds for the dial to make one full lap, per wheel. Lower = faster.
     // Equal lap time = equal angular speed on every wheel. Upgrades will change these (one-way).
-    secondsPerLapByWheel: { main: 3.6, weapons: 3.6, power: 3.6 },
+    secondsPerLapByWheel: { main: 3.6, weapons: 3.6, power: 3.6, utility: 3.6 },
     // Dial holds still this long after a selection so the choice reads before it moves on.
     selectHoldSeconds: 0.2,
   },
@@ -20,7 +20,7 @@ OCC.CONFIG = {
 
   weapons: {
     // Fraction at the END of each weapon slot that counts as a perfect hit.
-    sweetSpotFraction: 0.05,
+    sweetSpotFraction: 0.15,
     sweetSpotMultiplier: 2,
     laser: { hullDamage: 12000 },
     railgun: { damage: 40000, systemShare: 0.75 },
@@ -40,6 +40,32 @@ OCC.CONFIG = {
     shieldMissileReductionPerLevel: 0.02,
     maxShieldReduction: 0.9,
     weaponDamagePerLevel: 0.1,
+    // Mechanics boosts every Utility action (repair rate, build speed, tractor speed, disruption charge).
+    utilityBoostPerLevel: 0.1,
+  },
+
+  // Utility wheel: hold to use. The dial freezes on the slot while held; release returns to COMMAND.
+  utility: {
+    repair: {
+      hullPerSecond: 2500,
+      // Repair rate ramps up the longer you hold: × (1 + rampPerSecond × held), capped.
+      rampPerSecond: 0.5,
+      maxRampMultiplier: 3,
+      materialsPerSecond: 4,
+      noMaterialsRateFraction: 0.2,
+    },
+    buildAmmo: { secondsPerMissile: 1.2, materialsPerMissile: 8 },
+    collect: { pullSpeed: 900, pullAcceleration: 2400, pickupRadius: 40 },
+    disruption: { disableSecondsPerChargeSecond: 2.5, maxDisableSeconds: 12 },
+  },
+
+  materials: {
+    starting: 10,
+    driftLifeSeconds: 12,
+    hullDamagePerMaterial: 12000,
+    systemDamagePerMaterial: 8000,
+    fromDestroyedMissile: 3,
+    fromDestroyedDrone: 4,
   },
 
   enemy: {

@@ -1,31 +1,7 @@
 // Battlefield units (missiles, drones) and screen-wide effects (shots, particles, pops, flashes, tension).
 window.OCC = window.OCC || {};
 
-const DRONE_SPACING = 70;
-const MISSILE_LANE_LEFT = 170;
-const MISSILE_LANE_WIDTH = 380;
-const MISSILE_PATH = {
-  player: { fromY: 960, toY: 100 },
-  enemy: { fromY: 320, toY: 1090 },
-};
 const UNIT_COLORS = { player: '#ffe066', enemy: '#ff5a5a' };
-
-OCC.dronePosition = function dronePosition(combat, droneId) {
-  const drone = combat.drones.find((candidate) => candidate.id === droneId);
-  if (!drone) return null;
-  const squad = combat.drones.filter((candidate) => candidate.owner === drone.owner);
-  const index = squad.findIndex((candidate) => candidate.id === droneId);
-  const y = drone.owner === 'player' ? OCC.LAYOUT.playerDroneY : OCC.LAYOUT.enemyDroneY;
-  return { x: 360 + (index - (squad.length - 1) / 2) * DRONE_SPACING, y };
-};
-
-OCC.missilePosition = function missilePosition(missile) {
-  const path = MISSILE_PATH[missile.owner];
-  const progress = Math.min(1, missile.age / missile.flightSeconds);
-  // Ease-in so missiles accelerate toward the target.
-  const eased = progress * progress;
-  return { x: MISSILE_LANE_LEFT + missile.lane * MISSILE_LANE_WIDTH, y: path.fromY + (path.toY - path.fromY) * eased };
-};
 
 function drawDrone(ctx, position, owner, time) {
   const bob = Math.sin(time * 5 + position.x) * 4;
@@ -54,7 +30,33 @@ function drawMissile(ctx, missile) {
   ctx.fill();
 }
 
+const PICKUP_COLOR = '#3fd0ff';
+const PICKUP_FADE_SECONDS = 3;
+
+function drawPickup(ctx, pickup, view) {
+  const remaining = view.config.materials.driftLifeSeconds - pickup.age;
+  const isFading = !pickup.isPulled && remaining < PICKUP_FADE_SECONDS;
+  ctx.globalAlpha = isFading ? 0.35 + 0.65 * Math.abs(Math.sin(view.time * 10)) * (remaining / PICKUP_FADE_SECONDS) : 1;
+  const radius = 6 + pickup.value * 2;
+  ctx.save();
+  ctx.translate(pickup.x, pickup.y);
+  ctx.rotate(view.time * 2 + pickup.id);
+  ctx.fillStyle = PICKUP_COLOR;
+  ctx.fillRect(-radius / 2, -radius / 2, radius, radius);
+  ctx.restore();
+  if (pickup.isPulled) {
+    ctx.strokeStyle = 'rgba(63,208,255,0.35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(pickup.x, pickup.y);
+    ctx.lineTo(OCC.WORLD.playerShip.x, OCC.WORLD.playerShip.y);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
 OCC.drawUnits = function drawUnits(ctx, view) {
+  view.combat.pickups.forEach((pickup) => drawPickup(ctx, pickup, view));
   view.combat.missiles.forEach((missile) => drawMissile(ctx, missile));
   view.combat.drones.forEach((drone) => drawDrone(ctx, OCC.dronePosition(view.combat, drone.id), drone.owner, view.time));
 };

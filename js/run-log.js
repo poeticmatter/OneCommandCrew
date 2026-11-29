@@ -57,6 +57,24 @@ const ENTRY_FORMATTERS = {
   systemRebooted: (entry) => `enemy ${entry.systemId} system rebooted`,
   exposedSwap: (entry) => `enemy exposes ${entry.systemId}`,
   powerPick: (entry) => `POWER → ${entry.systemId.toUpperCase()} +${entry.levelsAdded} (now ${entry.levelAfter})${entry.previousBoosted && entry.previousBoosted !== entry.systemId ? `, ${entry.previousBoosted} starts fading` : ''}`,
+  utilityStart: (entry) => `HOLD ${entry.utilityId.toUpperCase()}`,
+  utilityEnd: (entry) => {
+    const results = {
+      repair: `+${n(entry.repaired)} hull, ${n(entry.materialsSpent)} mats`,
+      buildAmmo: `+${entry.ammoBuilt} missiles, ${n(entry.materialsSpent)} mats`,
+      collect: `+${entry.collected} mats`,
+      disruption: 'released',
+    };
+    return `release ${entry.utilityId.toUpperCase()} after ${entry.heldSeconds.toFixed(1)}s: ${results[entry.utilityId]}`;
+  },
+  ammoBuilt: (entry) => `missile built (ammo ${entry.ammoAfter})`,
+  disruptionFired: (entry) => (entry.systemId
+    ? `DISRUPTION jams enemy ${entry.systemId} for ${entry.duration.toFixed(1)}s (charge ${entry.chargeSeconds.toFixed(1)}s)`
+    : 'DISRUPTION fizzled: no target'),
+  disruptionEnded: (entry) => `enemy ${entry.systemId} no longer jammed`,
+  // Collected/lost materials are aggregated per frame: summarized above, not listed line by line.
+  materialsCollected: () => null,
+  materialsLost: () => null,
   won: () => 'ENEMY DESTROYED',
   lost: () => 'HULL BREACHED',
 };
@@ -64,7 +82,8 @@ const ENTRY_FORMATTERS = {
 function formatEntry(entry) {
   const formatter = ENTRY_FORMATTERS[entry.type];
   if (!formatter) throw new Error(`No run-log formatter for entry "${entry.type}"`);
-  return `${formatClock(entry.time).padStart(7)}  ${formatter(entry)}`;
+  const text = formatter(entry);
+  return text === null ? null : `${formatClock(entry.time).padStart(7)}  ${text}`;
 }
 
 function summarizeOffense(entries, durationSeconds) {
@@ -121,6 +140,27 @@ function summarizeDefense(entries) {
   ];
 }
 
+function summarizeMaterials(entries, combat) {
+  const collected = sum(of(entries, isType('materialsCollected')), (entry) => entry.value);
+  const lost = sum(of(entries, isType('materialsLost')), (entry) => entry.value);
+  const ends = of(entries, isType('utilityEnd'));
+  const endsFor = (utilityId) => of(ends, (entry) => entry.utilityId === utilityId);
+  const heldFor = (utilityId) => `${endsFor(utilityId).length} holds, ${sum(endsFor(utilityId), (entry) => entry.heldSeconds).toFixed(1)}s`;
+  const disruptions = of(entries, (entry) => entry.type === 'disruptionFired' && entry.systemId);
+  const jamBy = (systemId) => sum(of(disruptions, (entry) => entry.systemId === systemId), (entry) => entry.duration).toFixed(1);
+  const onScreen = sum(combat.pickups, (pickup) => pickup.value);
+  return [
+    row('Materials collected:', `${n(collected)}  (drifted away: ${n(lost)}, ${percent(lost, collected + lost + onScreen)} of drops; on screen at end: ${n(onScreen)})`),
+    row('Spent on repairs:', `${n(sum(endsFor('repair'), (entry) => entry.materialsSpent))}  → +${n(sum(endsFor('repair'), (entry) => entry.repaired))} hull`),
+    row('Spent on ammo:', `${n(sum(endsFor('buildAmmo'), (entry) => entry.materialsSpent))}  → +${sum(endsFor('buildAmmo'), (entry) => entry.ammoBuilt)} missiles`),
+    row('Materials left:', n(Math.floor(combat.player.materials))),
+    row('  repair:', heldFor('repair')),
+    row('  ammo:', heldFor('buildAmmo')),
+    row('  collect:', heldFor('collect')),
+    row('  disrupt:', `${heldFor('disruption')}; jammed laser ${jamBy('laser')}s, missile ${jamBy('missile')}s, interceptor ${jamBy('interceptor')}s`),
+  ];
+}
+
 // How long each Power system held the boost, from its pick until a different system was picked (or the run ended).
 function summarizePower(entries, durationSeconds) {
   const picks = of(entries, isType('powerPick'));
@@ -141,9 +181,9 @@ function summarizePower(entries, durationSeconds) {
 
 // Time from entering a sub-wheel to acting in it: a direct read on "thinking fast" (and on Power patience).
 function summarizeTempo(entries, durationSeconds) {
-  const isAction = (entry) => ['playerFire', 'powerPick', 'fireFailed'].includes(entry.type)
+  const isAction = (entry) => ['playerFire', 'powerPick', 'fireFailed', 'utilityStart'].includes(entry.type)
     || (['missileLaunched', 'dronesDeployed'].includes(entry.type) && entry.owner === 'player');
-  const waits = { WEAPONS: [], POWER: [] };
+  const waits = { WEAPONS: [], POWER: [], UTILITY: [] };
   let entered = null;
   entries.forEach((entry) => {
     if (entry.type === 'enter') {
@@ -154,11 +194,12 @@ function summarizeTempo(entries, durationSeconds) {
     }
   });
   const average = (list) => (list.length ? `${(sum(list, (value) => value) / list.length).toFixed(2)}s` : '—');
-  const actionCount = waits.WEAPONS.length + waits.POWER.length;
+  const actionCount = waits.WEAPONS.length + waits.POWER.length + waits.UTILITY.length;
   return [
     row('Actions:', `${actionCount}  (${(actionCount / Math.max(1, durationSeconds / 60)).toFixed(1)} per minute)`),
     row('Avg wait inside WEAPONS:', average(waits.WEAPONS)),
     row('Avg wait inside POWER:', average(waits.POWER)),
+    row('Avg wait inside UTILITY:', average(waits.UTILITY)),
     row('Taps on unbuilt slots:', `${of(entries, isType('disabledTap')).length}`),
   ];
 }
@@ -175,8 +216,9 @@ OCC.formatRunLog = function formatRunLog(runLog, combat, { config }) {
     '== OFFENSE ==', ...summarizeOffense(entries, duration), '',
     '== INTERCEPTION ==', ...summarizeInterception(entries), '',
     '== DEFENSE ==', ...summarizeDefense(entries), '',
+    '== MATERIALS & UTILITY ==', ...summarizeMaterials(entries, combat), '',
     '== POWER ==', ...summarizePower(entries, duration), '',
     '== TEMPO ==', ...summarizeTempo(entries, duration), '',
-    '== FULL LOG ==', ...entries.map(formatEntry),
+    '== FULL LOG ==', ...entries.map(formatEntry).filter((line) => line !== null),
   ].join('\n');
 };
