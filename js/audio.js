@@ -1,0 +1,119 @@
+// Synthesized sound effects (WebAudio, no asset files).
+window.OCC = window.OCC || {};
+
+OCC.createSfx = function createSfx() {
+  let context = null;
+  let master = null;
+  let noiseBuffer = null;
+
+  function ensureContext() {
+    if (context) {
+      if (context.state === 'suspended') context.resume();
+      return true;
+    }
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+      console.warn('WebAudio unavailable; running without sound.');
+      return false;
+    }
+    context = new AudioContextClass();
+    master = context.createGain();
+    master.gain.value = 0.5;
+    master.connect(context.destination);
+    noiseBuffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+    const samples = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    return true;
+  }
+
+  function tone({ type = 'square', from, to = from, duration, volume = 0.2, delay = 0 }) {
+    if (!context) return;
+    const start = context.currentTime + delay;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(from, start);
+    oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, to), start + duration);
+    gain.gain.setValueAtTime(volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    oscillator.connect(gain).connect(master);
+    oscillator.start(start);
+    oscillator.stop(start + duration + 0.02);
+  }
+
+  function noise({ duration, volume = 0.3, filterFrom = 4000, filterTo = 200, delay = 0 }) {
+    if (!context) return;
+    const start = context.currentTime + delay;
+    const source = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    source.buffer = noiseBuffer;
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(filterFrom, start);
+    filter.frequency.exponentialRampToValueAtTime(filterTo, start + duration);
+    gain.gain.setValueAtTime(volume, start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    source.connect(filter).connect(gain).connect(master);
+    source.start(start);
+    source.stop(start + duration + 0.02);
+  }
+
+  return {
+    unlock: ensureContext,
+    // slotIndex raises pitch along the wheel so you can hear how far in you are.
+    tick(slotIndex, isTense) {
+      const base = isTense ? 900 : 620;
+      tone({ type: 'triangle', from: base + slotIndex * 140, duration: 0.04, volume: 0.12 });
+    },
+    select() {
+      tone({ type: 'square', from: 520, to: 1040, duration: 0.07, volume: 0.14 });
+    },
+    back() {
+      tone({ type: 'triangle', from: 700, to: 300, duration: 0.1, volume: 0.12 });
+    },
+    fire(power) {
+      tone({ type: 'sawtooth', from: 1400 - power * 200, to: 120, duration: 0.18 + power * 0.06, volume: 0.16 + power * 0.03 });
+      noise({ duration: 0.08 + power * 0.05, volume: 0.1 + power * 0.05, filterFrom: 6000 });
+    },
+    enemyHit(power, isResisted) {
+      if (isResisted) {
+        tone({ type: 'square', from: 220, to: 160, duration: 0.15, volume: 0.12 });
+        return;
+      }
+      noise({ duration: 0.2 + power * 0.12, volume: 0.25 + power * 0.08, filterFrom: 3000, filterTo: 80 });
+      tone({ type: 'sine', from: 160, to: 40, duration: 0.25 + power * 0.1, volume: 0.3 });
+    },
+    playerHit(isMatched) {
+      if (isMatched) {
+        tone({ type: 'triangle', from: 900, to: 1500, duration: 0.15, volume: 0.18 });
+        noise({ duration: 0.2, volume: 0.15, filterFrom: 8000, filterTo: 2000 });
+        return;
+      }
+      noise({ duration: 0.6, volume: 0.45, filterFrom: 2500, filterTo: 60 });
+      tone({ type: 'sawtooth', from: 120, to: 30, duration: 0.5, volume: 0.3 });
+    },
+    countdownBeep(isUrgent) {
+      tone({ type: 'square', from: isUrgent ? 1320 : 880, duration: 0.08, volume: isUrgent ? 0.16 : 0.08 });
+    },
+    telegraph() {
+      tone({ type: 'sawtooth', from: 300, to: 600, duration: 0.25, volume: 0.12 });
+      tone({ type: 'sawtooth', from: 300, to: 600, duration: 0.25, volume: 0.12, delay: 0.28 });
+    },
+    defenseUp() {
+      tone({ type: 'sine', from: 300, to: 900, duration: 0.3, volume: 0.2 });
+    },
+    defenseDown() {
+      tone({ type: 'sine', from: 700, to: 200, duration: 0.25, volume: 0.12 });
+    },
+    enemySwap() {
+      tone({ type: 'square', from: 200, to: 260, duration: 0.12, volume: 0.1 });
+      tone({ type: 'square', from: 260, to: 200, duration: 0.12, volume: 0.1, delay: 0.13 });
+    },
+    win() {
+      [523, 659, 784, 1046].forEach((frequency, i) => tone({ type: 'square', from: frequency, duration: 0.25, volume: 0.15, delay: i * 0.12 }));
+    },
+    lose() {
+      [392, 330, 262, 196].forEach((frequency, i) => tone({ type: 'sawtooth', from: frequency, duration: 0.35, volume: 0.15, delay: i * 0.18 }));
+    },
+  };
+};
