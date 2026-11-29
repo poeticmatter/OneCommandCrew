@@ -221,3 +221,104 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** `config.wheel.stepSecondsByWheel` holds one value per wheel; each wheel steps at its own speed, the center progress ring follows it, and the run log prints all five values.
 - **By:** CLAUDE
 - **Notes:** Implementation of the HUMAN decision above.
+
+---
+
+## Iteration 2 — the real design
+
+"Assistant" below = Starlight's separate design-assistant session. "Claude" = this developer session.
+
+### 2026-11-29 14:41 — [DESIGN] — Playtest notes after prototype 1
+- **Decision:** It's fun as is. Starlight improved quickly after a couple of plays, which was great. The base speed was too fast at first. The attack/defense matching was only a feel test; the real design needs real play decisions, not matching.
+- **By:** HUMAN
+- **Notes:**
+
+### 2026-11-29 14:41 — [DEV] — Keep the visuals and feel; no enemy art
+- **Decision:** The visuals are good: tune them, don't replace them. No enemy art is fine and doesn't hurt the feel. Keep the existing feel work (ticks, pops, shake, sound, countdown tension) and build on it. Keep the run-log export (very useful for analysis).
+- **By:** HUMAN
+- **Notes:**
+
+### 2026-11-29 14:41 — [DESIGN] — Continuous dial on every wheel
+- **Decision:** Movement is the same on every wheel so it isn't confusing: a constant, continuous dial moving around the circle, no longer jumping slot to slot.
+- **By:** HUMAN
+- **Notes:** Answering the assistant's question about whether only Weapons should move continuously.
+
+### 2026-11-29 14:41 — [DESIGN] — Every action returns to main; back slot removed
+- **Decision:** Every action returns to the main wheel. The back slot is mostly pointless, so remove it, except possibly in Upgrades.
+- **By:** HUMAN
+- **Notes:** Supersedes the back-slot / auto-back test from the prototype.
+
+### 2026-11-29 14:41 — [DESIGN] — Later slots have bigger effects
+- **Decision:** On every wheel, later slots have bigger effects.
+- **By:** HUMAN
+- **Notes:**
+
+### 2026-11-29 14:41 — [DESIGN] — Per-wheel speed, irreversible speed upgrades (restated)
+- **Decision:** Each wheel has its own speed. Upgrades can make a wheel faster or slower, and can't be reversed.
+- **By:** HUMAN
+- **Notes:** From an earlier session (logged 2026-11-29 above).
+
+### 2026-11-29 14:41 — [DESIGN] — Positive interactions: switching gives boosts
+- **Decision:** Positive interactions, not punishments: switching between menus should give boosts instead of being forced by cooldowns.
+- **By:** HUMAN
+- **Options considered:** The assistant offered time-cost options: reach time only / global lockout / per-system cooldown / channel time / highlight slowdown. Starlight rejected all of them in favor of her own approach.
+- **Notes:** Which switches are rewarded, and how, is still open.
+
+### 2026-11-29 14:41 — [DESIGN] — Each sub-wheel uses the button its own way
+- **Decision:** Weapons = timing, Power = patience, Utility = hold, Upgrades = slow time.
+- **By:** HUMAN
+- **Notes:**
+
+### 2026-11-29 14:41 — [DESIGN] — Main wheel
+- **Decision:** Main wheel slots: Weapons · Power · Utility · Upgrades.
+- **By:** HUMAN
+- **Notes:** Replaces the prototype's LASER / MISSILE / ION / SHIELDS.
+
+### 2026-11-29 14:41 — [DESIGN] — Weapons wheel (timing)
+- **Decision:** Slots: Lasers · Railgun · Missiles · Interceptors.
+  - Lasers fire the moment you select them (slot 1), so you can enter Weapons and fire immediately.
+  - Railgun: Starlight's idea is that it can take down incoming missiles.
+  - Missiles: big damage, limited ammo refilled by collecting materials, and the easiest for the enemy to intercept.
+  - Interceptors: deploy and keep fighting until destroyed.
+  - Timing bonus: hitting the last 5% of a weapon's slot does double damage. Upgrades can widen that window.
+- **By:** HUMAN
+- **Notes:** Railgun's role is unresolved: the assistant noted that in the trope, railguns are usually armor-piercing and point defense handles missiles. Starlight will decide.
+
+### 2026-11-29 14:41 — [DESIGN] — Power wheel (patience)
+- **Decision:** Slots: Shields · Weapons · Mechanics. All systems are always on; selecting one diverts power to it and boosts it until you switch to another. Shields work best against lasers and similar attacks. Weapons gets a damage boost. Mechanics boosts Utility. A mark at the start/end of the circle: every lap that passes the mark increases the boost for the system you pick — more time invested, bigger boost. There must be real reasons to switch away even after building a big boost.
+- **By:** HUMAN
+- **Notes:** Numbers and cap not decided yet.
+
+### 2026-11-29 14:41 — [DESIGN] — Utility wheel (hold)
+- **Decision:** Slots: Repairs · Collect · Disruption. Long press; the dial freezes on the slot while held.
+  - Repairs: keeps repairing while held, possibly scaling up the longer you hold. Uses materials; without materials it still works at about 20% of the normal rate.
+  - Collect: hold to tractor-beam in everything collectable on screen (materials from the fight).
+  - Disruption: hold to charge, fires on release, stops the enemy from using one of its systems for a while. Target is random for now.
+- **By:** HUMAN
+- **Notes:** Scanning removed for now (doesn't fit).
+
+### 2026-11-29 14:41 — [DESIGN] — Upgrades wheel (slow time)
+- **Decision:** Time slows while in this menu so the player can read. Offers vary over the game, 3–4 at a time: one makes a system's numbers go up, one makes a wheel faster, one is a simple effect upgrade. Very short text, no long roguelike descriptions.
+- **By:** HUMAN
+- **Notes:** —
+
+### 2026-11-29 14:41 — [DESIGN] — Slowing the fight via Upgrades is allowed
+- **Decision:** Players using the Upgrades menu to slow the fight down is fine.
+- **By:** HUMAN-CHOSE
+- **Options considered:** treat it as an exploit to fix (raised by the assistant) / **allow it (chosen)**
+- **Notes:**
+
+### 2026-11-29 14:41 — [DESIGN] — Materials are shared
+- **Decision:** Collected materials feed both missile ammo and repairs, so spending them is a real decision.
+- **By:** HUMAN
+- **Notes:**
+
+### 2026-11-29 14:41 — [DESIGN] — Open questions (to be answered by Starlight as they come up)
+- **Decision:** Open: which switching is rewarded and how (assistant offered: variety chain multiplier / specific system pairs that prime each other / "fresh" bonus for neglected systems); whether firing still causes a delay now that cooldowns are out; enemy attacks (lasers and missiles implied), its systems for Disruption, and how telegraphs work now; how defense works without the shield wheel and matching; Railgun's role; all numbers (dial speeds, power boost per lap and cap, repair rate, ammo, enemy hull).
+- **By:** HUMAN
+- **Notes:** Enemy hull must be retuned: playtest 1 measured ~3,200 damage per second; a 5-minute fight against 2.4M would need ~8,000.
+
+### 2026-11-29 14:41 — [DEV] — Working rules for iteration 2
+- **Decision:** Propose a build order (playable core first) and confirm before building. Ask iteratively. Placeholders allowed if marked CLAUDE. No rule changes from bot sims before Starlight plays. Hard deadline Nov 30, 15:00 UTC.
+- **By:** HUMAN
+- **Notes:**
