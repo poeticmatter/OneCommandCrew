@@ -14,6 +14,7 @@ OCC.createCombat = function createCombat(config) {
     missiles: [], // { id, owner, damage, systemShare, flightSeconds, age, lane, isSweetSpot }
     drones: [], // { id, owner, fireTimer }
     pickups: [], // { id, x, y, vx, vy, value, age, ... } collectable materials
+    upgrades: OCC.createUpgrades(config.upgrades),
   };
 };
 
@@ -162,6 +163,7 @@ OCC.updateCombat = function updateCombat(state, dt, config) {
   let next = { ...state, elapsed: state.elapsed + dt };
   next = { ...next, player: { ...next.player, power: OCC.updatePowerFade(next.player.power, dt, config.power) } };
   next = OCC.updateUtility(next, dt, config, events);
+  next = { ...next, upgrades: OCC.updateUpgradeTimer(next.upgrades, dt, config.upgrades, events) };
 
   const enemyEvents = [];
   next = { ...next, enemy: OCC.updateEnemy(next.enemy, dt, config.enemy, enemyEvents) };

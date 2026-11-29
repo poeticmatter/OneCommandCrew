@@ -6,7 +6,7 @@
   <title>One Command Crew</title>
   <style>
     html, body {
-      margin: 0; height: 100%; background: #04050a; overflow: hidden;
+      margin: 0; height: 100%; background: #04050a; /* matches THEME.palette.pageBackground */ overflow: hidden;
       touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
     }
     body { display: flex; align-items: center; justify-content: center; }
@@ -35,23 +35,28 @@
     <textarea id="run-log-text" readonly spellcheck="false"></textarea>
     <button id="run-log-copy" type="button">COPY LOG</button>
   </div>
-  <script src="js/config.js"></script>
-  <script src="js/layout.js"></script>
-  <script src="js/wheels.js"></script>
-  <script src="js/power.js"></script>
-  <script src="js/enemy.js"></script>
-  <script src="js/units.js"></script>
-  <script src="js/materials.js"></script>
-  <script src="js/utility.js"></script>
-  <script src="js/combat.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/effects.js"></script>
-  <script src="js/render-battle.js"></script>
-  <script src="js/feedback.js"></script>
-  <script src="js/run-log.js"></script>
-  <script src="js/run-log-panel.js"></script>
-  <script src="js/render-wheel.js"></script>
-  <script src="js/render-hud.js"></script>
-  <script src="js/main.js"></script>
+  <script src="js/game/config.js"></script>
+  <script src="js/game/format.js"></script>
+  <script src="js/game/wheels.js"></script>
+  <script src="js/game/power.js"></script>
+  <script src="js/game/enemy.js"></script>
+  <script src="js/game/units.js"></script>
+  <script src="js/game/materials.js"></script>
+  <script src="js/game/utility.js"></script>
+  <script src="js/game/upgrades.js"></script>
+  <script src="js/game/combat.js"></script>
+  <script src="js/game/run-log.js"></script>
+  <script src="js/audio/sfx.js"></script>
+  <script src="js/graphics/theme.js"></script>
+  <script src="js/graphics/layout.js"></script>
+  <script src="js/graphics/effects.js"></script>
+  <script src="js/graphics/render-battle.js"></script>
+  <script src="js/graphics/feedback.js"></script>
+  <script src="js/graphics/wheel-text.js"></script>
+  <script src="js/graphics/render-wheel.js"></script>
+  <script src="js/graphics/render-hud.js"></script>
+  <script src="js/graphics/render-frame.js"></script>
+  <script src="js/app/run-log-panel.js"></script>
+  <script src="js/app/main.js"></script>
 </body>
 </html>

@@ -1,0 +1,50 @@
+// Headless smoke run: loads every script listed in index.html into ONE shared scope (like the browser,
+// so duplicate top-level names fail here too), then plays random presses/holds against a stub canvas.
+// Run with: node tests/smoke.js [frames]
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((match) => match[1]);
+
+const noop = () => {};
+const gradient = { addColorStop: noop };
+const ctx = new Proxy({}, {
+  get: (target, key) => (key in target ? target[key] : (key === 'createRadialGradient' ? () => gradient : noop)),
+  set: (target, key, value) => { target[key] = value; return true; },
+});
+const element = () => ({ getContext: () => ctx, addEventListener: noop, classList: { add: noop, remove: noop }, focus: noop, select: noop });
+const listeners = {};
+let now = 0;
+let frameCallback = null;
+const logs = [];
+const sandbox = {
+  console: { log: (text) => logs.push(text), warn: noop, error: console.error },
+  document: { getElementById: element },
+  location: { search: '' },
+  performance: { now: () => now },
+  requestAnimationFrame: (callback) => { frameCallback = callback; },
+  addEventListener: (type, callback) => { listeners[type] = callback; },
+  structuredClone, Math, Object, Array, Number, String, Boolean, Error, URLSearchParams, setTimeout: noop,
+};
+sandbox.window = sandbox;
+vm.createContext(sandbox);
+const bundle = scripts.map((src) => fs.readFileSync(path.join(root, src), 'utf8')).join('\n;\n');
+vm.runInContext(bundle, sandbox, { filename: 'bundle.js' });
+
+const key = (type) => listeners[type]({ code: 'Space', repeat: false, preventDefault: noop });
+const frames = Number(process.argv[2] || 60 * 900);
+let releaseAt = -1;
+for (let frame = 0; frame < frames; frame++) {
+  now += 16.7;
+  frameCallback(now);
+  if (frame === releaseAt) key('keyup');
+  if (frame % 37 === 0) {
+    key('keydown');
+    releaseAt = frame + Math.floor(Math.random() * 30);
+  }
+}
+if (process.argv.includes('--print-log')) console.log(logs[0] || '(no run finished)');
+console.log(`smoke ok: ${scripts.length} scripts, ${frames} frames, ${logs.length} runs finished`);

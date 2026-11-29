@@ -3,7 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 global.window = global;
-['config', 'layout', 'wheels', 'power', 'enemy', 'units', 'combat', 'run-log'].forEach((file) => require(`../js/${file}.js`));
+['config', 'format', 'wheels', 'power', 'enemy', 'units', 'materials', 'utility', 'upgrades', 'combat', 'run-log']
+  .forEach((file) => require(`../js/game/${file}.js`));
 
 const config = OCC.CONFIG;
 const wheels = OCC.buildWheels(config);
@@ -111,7 +112,6 @@ test('run log reports damage the enemy prevented by intercepting your missiles',
   assert.match(text, /Enemy prevented \(intercepts\):\s+50,000/);
 });
 
-['materials', 'utility'].forEach((file) => require(`../js/${file}.js`));
 
 function holding(utilityId, overrides = {}) {
   const combat = OCC.createCombat(config);
@@ -169,4 +169,50 @@ test('holding Collect pulls materials into the ship', () => {
 test('repairing at full hull spends no materials', () => {
   const state = OCC.updateUtility(holding('repair', { materials: 50 }), 0.5, config, []);
   assert.strictEqual(state.player.materials, 50);
+});
+
+test('an upgrade pick becomes ready after the interval', () => {
+  const events = [];
+  const upgrades = OCC.updateUpgradeTimer(OCC.createUpgrades(config.upgrades), config.upgrades.intervalSeconds + 0.1, config.upgrades, events);
+  assert.strictEqual(upgrades.ready, 1);
+  assert.strictEqual(events[0].type, 'upgradeReady');
+});
+
+test('a sweep of the upgrades dial brings the next pick sooner', () => {
+  const combat = OCC.createCombat(config);
+  const { state } = OCC.applyUpgradeSweep(combat, config.upgrades);
+  assert.strictEqual(state.upgrades.timer, combat.upgrades.timer - config.upgrades.sweepBonusSeconds);
+});
+
+test('taking an offer with no pick ready is refused', () => {
+  const result = OCC.takeUpgrade(OCC.createCombat(config), 0, config);
+  assert.strictEqual(result.isTaken, false);
+});
+
+test('taking an offer spends the pick, records it and rerolls the offers', () => {
+  const combat = OCC.createCombat(config);
+  const ready = { ...combat, upgrades: { ...combat.upgrades, ready: 1 } };
+  const { state, isTaken } = OCC.takeUpgrade(ready, 1, config);
+  assert.ok(isTaken);
+  assert.strictEqual(state.upgrades.ready, 0);
+  assert.deepStrictEqual(state.upgrades.taken, [combat.upgrades.offers[1]]);
+});
+
+test('a dial speed upgrade makes that wheel faster and leaves the base config alone', () => {
+  const upgraded = OCC.applyUpgrades(config, ['speed.weapons']);
+  assert.ok(upgraded.wheel.secondsPerLapByWheel.weapons < config.wheel.secondsPerLapByWheel.weapons);
+  assert.strictEqual(config.wheel.secondsPerLapByWheel.weapons, 3.6);
+});
+
+test('a hull upgrade raises max hull and current hull by the same amount', () => {
+  const combat = OCC.createCombat(config);
+  const offers = ['laserDamage', 'speed.main', 'hull'];
+  const ready = { ...combat, upgrades: { ...combat.upgrades, ready: 1, offers } };
+  const { state } = OCC.takeUpgrade(ready, 2, config);
+  assert.strictEqual(state.player.hull, Math.round(config.player.maxHull * 1.1));
+});
+
+test('the offers are one stat, one dial speed and one effect upgrade', () => {
+  const { offers } = OCC.createUpgrades(config.upgrades);
+  assert.deepStrictEqual(offers.map((id) => OCC.upgradeById(id).category), ['stat', 'speed', 'effect']);
 });

@@ -1,12 +1,11 @@
 // Battlefield units (missiles, drones) and screen-wide effects (shots, particles, pops, flashes, tension).
 window.OCC = window.OCC || {};
 
-const UNIT_COLORS = { player: '#ffe066', enemy: '#ff5a5a' };
 
 function drawDrone(ctx, position, owner, time) {
   const bob = Math.sin(time * 5 + position.x) * 4;
   const direction = owner === 'player' ? -1 : 1;
-  ctx.fillStyle = UNIT_COLORS[owner];
+  ctx.fillStyle = OCC.THEME.units[owner];
   ctx.beginPath();
   ctx.moveTo(position.x, position.y + bob + direction * 18);
   ctx.lineTo(position.x - 16, position.y + bob - direction * 12);
@@ -24,13 +23,12 @@ function drawMissile(ctx, missile) {
   ctx.moveTo(position.x, position.y);
   ctx.lineTo(position.x, position.y - direction * 46);
   ctx.stroke();
-  ctx.fillStyle = missile.owner === 'player' ? (missile.isSweetSpot ? '#ffffff' : '#ffb000') : UNIT_COLORS.enemy;
+  ctx.fillStyle = missile.owner === 'player' ? (missile.isSweetSpot ? OCC.THEME.units.perfectMissile : OCC.THEME.units.playerMissile) : OCC.THEME.units.enemy;
   ctx.beginPath();
   ctx.arc(position.x, position.y, 9, 0, Math.PI * 2);
   ctx.fill();
 }
 
-const PICKUP_COLOR = '#3fd0ff';
 const PICKUP_FADE_SECONDS = 3;
 
 function drawPickup(ctx, pickup, view) {
@@ -41,7 +39,7 @@ function drawPickup(ctx, pickup, view) {
   ctx.save();
   ctx.translate(pickup.x, pickup.y);
   ctx.rotate(view.time * 2 + pickup.id);
-  ctx.fillStyle = PICKUP_COLOR;
+  ctx.fillStyle = OCC.THEME.pickup;
   ctx.fillRect(-radius / 2, -radius / 2, radius, radius);
   ctx.restore();
   if (pickup.isPulled) {
@@ -93,7 +91,7 @@ function drawPops(ctx, pops) {
     ctx.translate(pop.x + pop.driftX * progress, pop.y - progress * 90);
     ctx.scale(scale, scale);
     ctx.lineWidth = 6;
-    ctx.strokeStyle = '#05060d';
+    ctx.strokeStyle = OCC.THEME.palette.outline;
     OCC.setFont(ctx, pop.size, 900);
     ctx.textAlign = 'center';
     ctx.strokeText(pop.text, 0, 0);

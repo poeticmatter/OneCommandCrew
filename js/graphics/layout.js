@@ -6,12 +6,10 @@ OCC.LAYOUT = {
   enemyHullBar: { x: 40, y: 58, width: 640, height: 44 },
   systemRowsY: 124, // first system row; rows are systemRowHeight apart
   systemRowHeight: 50,
-  enemyDroneY: 300,
   wheelCenter: { x: 360, y: 700 },
   wheelOuterRadius: 250,
   wheelInnerRadius: 112,
   highlightLift: 20,
-  playerDroneY: 985,
   playerStatusY: 1040,
   playerHullBar: { x: 40, y: 1080, width: 640, height: 44 },
   powerRowY: 1162,
@@ -20,14 +18,8 @@ OCC.LAYOUT = {
   playerOrigin: { x: 360, y: 1100 },
 };
 
-OCC.FONT = "'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
-
-OCC.formatNumber = function formatNumber(value) {
-  return Math.round(value).toLocaleString('en-US');
-};
-
 OCC.setFont = function setFont(ctx, sizePixels, weight = 800) {
-  ctx.font = `${weight} ${sizePixels}px ${OCC.FONT}`;
+  ctx.font = `${weight} ${sizePixels}px ${OCC.THEME.font}`;
 };
 
 OCC.drawText = function drawText(ctx, text, x, y, { size, color, align = 'center', weight = 800, baseline = 'middle' }) {
@@ -38,7 +30,7 @@ OCC.drawText = function drawText(ctx, text, x, y, { size, color, align = 'center
   ctx.fillText(text, x, y);
 };
 
-OCC.drawBar = function drawBar(ctx, rect, fraction, { fill, back = '#1b1f33', border = '#3a4060' }) {
+OCC.drawBar = function drawBar(ctx, rect, fraction, { fill, back = OCC.THEME.palette.barBack, border = OCC.THEME.palette.border }) {
   ctx.fillStyle = back;
   ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
   ctx.fillStyle = fill;

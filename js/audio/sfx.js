@@ -135,6 +135,12 @@ OCC.createSfx = function createSfx() {
       tone({ type: 'sawtooth', from: 2000, to: 80, duration: 0.3 + strength * 0.5, volume: 0.2 });
       noise({ duration: 0.3 + strength * 0.4, volume: 0.25, filterFrom: 9000, filterTo: 300 });
     },
+    upgradeReady() {
+      [784, 1175].forEach((frequency, i) => tone({ type: 'triangle', from: frequency, duration: 0.18, volume: 0.15, delay: i * 0.1 }));
+    },
+    upgradeTaken() {
+      [523, 784, 1046, 1568].forEach((frequency, i) => tone({ type: 'triangle', from: frequency, duration: 0.15, volume: 0.15, delay: i * 0.06 }));
+    },
     win() {
       [523, 659, 784, 1046].forEach((frequency, i) => tone({ type: 'square', from: frequency, duration: 0.25, volume: 0.15, delay: i * 0.12 }));
     },

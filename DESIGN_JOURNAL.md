@@ -451,3 +451,71 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** Utility enabled on COMMAND. Press-and-hold input (pointer/Space down = press, up = release; window blur also releases). Center of the wheel shows a live readout while holding (hull repaired, ammo + build ring, materials collected, jam seconds + charge ring). Pickups are spinning cyan squares with tractor lines while pulled. Jammed enemy systems show "JAMMED x.x" in purple; disruption fires a purple beam to the system row. HUD shows materials. Run log adds a Materials & Utility section (collected, drifted away, spent on repair/ammo, holds per action, jam seconds per system) and Utility wait time.
 - **By:** CLAUDE
 - **Notes:**
+
+### 2026-11-29 15:57 — [DESIGN] — Phase 2 accepted
+- **Decision:** Phase 2 is "good enough"; move on to phase 3 (Upgrades).
+- **By:** HUMAN
+- **Notes:**
+
+### 2026-11-29 15:57 — [DEV] — Graphics layer kept separate
+- **Decision:** The graphics layer must be separate so Starlight can work on it later.
+- **By:** HUMAN
+- **Notes:** Implementation below (CLAUDE).
+
+### 2026-11-29 15:57 — [DEV] — Layered code structure (FOR REVIEW)
+- **Decision:** js/game (rules, no visuals), js/audio, js/graphics (reads state, never changes it), js/app (loop and input). One entry point, OCC.renderFrame(ctx, view). All colors, the font, wheel titles, hints and slot labels moved to graphics/theme.js; game wheel definitions carry only ids and rules. GRAPHICS.md documents the files, the view object and the shared-scope gotcha. tests/smoke.js now loads scripts exactly as index.html does (one shared scope), so name clashes are caught.
+- **By:** CLAUDE
+- **Notes:**
+
+### 2026-11-29 15:57 — [DESIGN] — Upgrade picks come in timed windows
+- **Decision:** A pick becomes available every 30 s; unused picks stack.
+- **By:** HUMAN-CHOSE
+- **Options considered:** costs materials / upgrade points at hull milestones / **timed windows (chosen)** / points from knocking out systems. Interval: **every 30 s, stack (chosen)** / every 30 s, no stack / every 45 s, stack.
+- **Notes:**
+
+### 2026-11-29 15:57 — [DESIGN] — Offers reroll after a pick
+- **Decision:** Taking an offer replaces the whole set with a new random set.
+- **By:** HUMAN-CHOSE
+- **Options considered:** **reroll after pick (chosen)** / replace only the taken one / refresh on a timer
+- **Notes:**
+
+### 2026-11-29 15:57 — [DESIGN] — Upgrades: 50% slow motion, back slot
+- **Decision:** The fight runs at 50% speed while the Upgrades wheel is open; the wheel has a BACK slot.
+- **By:** HUMAN-CHOSE
+- **Options considered:** 25% + back slot / **50% + back slot (chosen)** / 25% without back
+- **Notes:**
+
+### 2026-11-29 15:57 — [DESIGN] — Visiting Upgrades early speeds up the next pick
+- **Decision:** You can always enter Upgrades; going in makes the next upgrade come sooner after a full sweep of the dial.
+- **By:** HUMAN
+- **Notes:** Starlight's own answer to Claude's "can you enter when nothing is ready?" (offered: greyed out / enter to look). How much sooner is a CLAUDE placeholder (below).
+
+### 2026-11-29 15:57 — [DESIGN] — Effect upgrade categories
+- **Decision:** The effect pool includes all four kinds: wider sweet spot, bigger/longer things, economy, defensive.
+- **By:** HUMAN-CHOSE
+- **Options considered:** **wider sweet spot / bigger-longer things / economy / defensive (all chosen)**
+- **Notes:**
+
+### 2026-11-29 15:57 — [DESIGN] — Dial-speed offers are faster only
+- **Decision:** Speed offers only ever make a wheel faster.
+- **By:** HUMAN-CHOSE
+- **Options considered:** **faster only (chosen)** / faster or slower
+- **Notes:**
+
+### 2026-11-29 15:57 — [DESIGN] — Phase 3 placeholder rules and numbers (FOR REVIEW)
+- **Decision:**
+  - Each full lap of the Upgrades dial cuts 5 s off the wait for the next pick (applies whether or not a pick is ready).
+  - The Upgrades dial runs at normal speed; only the fight (and its effects) slows. The pick timer runs on fight time.
+  - Wheel slots: three offers + BACK. Offer 1 = a stat upgrade, offer 2 = a dial speed upgrade, offer 3 = an effect upgrade (later slot = bigger, rule-changing).
+  - Tapping an offer with no pick ready = "LOCKED", you stay in the wheel.
+  - Stat pool: LASERS +25%, RAILGUN +25%, MISSILES +25%, DRONE DMG +30%, REPAIR +30%, SHIELDS +8%.
+  - Speed pool: COMMAND / WEAPONS / POWER / UTILITY dial +10% faster (lap time ÷ 1.1), repeatable.
+  - Effect pool: PERFECT ZONE +5% (max 40%), DRONE CAP +1, JAM CAP +4s, POWER CAP +3, AMMO CAP +4, SALVAGE +50%, AMMO COST -2 (min 2), DRIFT +5s, HULL +10% (also heals the added amount), MSL SHIELD +10%, REPAIR RAMP +50%.
+  - Offers can repeat; there is no limit on stacking the same upgrade.
+- **By:** CLAUDE
+- **Notes:** The pool content is Claude's within Starlight's categories.
+
+### 2026-11-29 15:57 — [DEV] — Phase 3 build
+- **Decision:** UPGRADES slot on COMMAND shows "READY ×N" or the countdown. Inside: blue slow-motion tint, lap mark, center shows ready state / countdown and "lap = sooner"; locked offers are dimmed. Pops for UPGRADE READY, -5s per sweep, LOCKED, and the taken upgrade's text; chimes for ready and taken. Run log adds an Upgrades section (picks earned/taken/unused, sweeps and seconds cut, locked taps, list taken) and the average Upgrades visit time.
+- **By:** CLAUDE
+- **Notes:**

@@ -26,8 +26,8 @@ const isType = (type) => (entry) => entry.type === type;
 const row = (label, value) => `${label.padEnd(30)}${value}`;
 
 const ENTRY_FORMATTERS = {
-  enter: (entry) => `enter ${entry.wheelTitle}`,
-  disabledTap: (entry) => `tapped ${entry.label} (not built yet)`,
+  enter: (entry) => `enter ${entry.wheelId.toUpperCase()}`,
+  back: () => 'back to COMMAND',
   powerLap: (entry) => `power dial passed the mark (lap ${entry.lapsPassed})`,
   playerFire: (entry) => {
     const systemPart = entry.systemDamage ? `, ${n(entry.systemDamage)} to ${entry.systemId}` : '';
@@ -75,6 +75,10 @@ const ENTRY_FORMATTERS = {
   // Collected/lost materials are aggregated per frame: summarized above, not listed line by line.
   materialsCollected: () => null,
   materialsLost: () => null,
+  upgradeReady: (entry) => `upgrade ready (${entry.readyAfter} waiting)`,
+  upgradeSweep: (entry) => `upgrades dial sweep: next pick ${entry.secondsCut.toFixed(1)}s sooner (in ${entry.timerAfter.toFixed(1)}s)`,
+  upgradeLocked: (entry) => `tapped ${OCC.upgradeById(entry.upgradeId).text} but no pick ready (${entry.secondsLeft.toFixed(1)}s)`,
+  upgradeTaken: (entry) => `UPGRADE: ${entry.text}`,
   won: () => 'ENEMY DESTROYED',
   lost: () => 'HULL BREACHED',
 };
@@ -161,6 +165,17 @@ function summarizeMaterials(entries, combat) {
   ];
 }
 
+function summarizeUpgrades(entries, combat) {
+  const taken = of(entries, isType('upgradeTaken'));
+  const sweeps = of(entries, isType('upgradeSweep'));
+  return [
+    row('Picks earned:', `${of(entries, isType('upgradeReady')).length}  (taken ${taken.length}, unused at end ${combat.upgrades.ready})`),
+    row('Dial sweeps:', `${sweeps.length}, cut ${sum(sweeps, (entry) => entry.secondsCut).toFixed(1)}s off waits`),
+    row('Taps while locked:', `${of(entries, isType('upgradeLocked')).length}`),
+    row('Taken:', taken.map((entry) => entry.text).join(', ') || '—'),
+  ];
+}
+
 // How long each Power system held the boost, from its pick until a different system was picked (or the run ended).
 function summarizePower(entries, durationSeconds) {
   const picks = of(entries, isType('powerPick'));
@@ -181,26 +196,26 @@ function summarizePower(entries, durationSeconds) {
 
 // Time from entering a sub-wheel to acting in it: a direct read on "thinking fast" (and on Power patience).
 function summarizeTempo(entries, durationSeconds) {
-  const isAction = (entry) => ['playerFire', 'powerPick', 'fireFailed', 'utilityStart'].includes(entry.type)
+  const isAction = (entry) => ['playerFire', 'powerPick', 'fireFailed', 'utilityStart', 'upgradeTaken', 'back'].includes(entry.type)
     || (['missileLaunched', 'dronesDeployed'].includes(entry.type) && entry.owner === 'player');
-  const waits = { WEAPONS: [], POWER: [], UTILITY: [] };
+  const waits = { weapons: [], power: [], utility: [], upgrades: [] };
   let entered = null;
   entries.forEach((entry) => {
     if (entry.type === 'enter') {
       entered = entry;
     } else if (entered && isAction(entry)) {
-      waits[entered.wheelTitle].push(entry.time - entered.time);
+      waits[entered.wheelId].push(entry.time - entered.time);
       entered = null;
     }
   });
   const average = (list) => (list.length ? `${(sum(list, (value) => value) / list.length).toFixed(2)}s` : '—');
-  const actionCount = waits.WEAPONS.length + waits.POWER.length + waits.UTILITY.length;
+  const actionCount = waits.weapons.length + waits.power.length + waits.utility.length + of(entries, isType('upgradeTaken')).length;
   return [
     row('Actions:', `${actionCount}  (${(actionCount / Math.max(1, durationSeconds / 60)).toFixed(1)} per minute)`),
-    row('Avg wait inside WEAPONS:', average(waits.WEAPONS)),
-    row('Avg wait inside POWER:', average(waits.POWER)),
-    row('Avg wait inside UTILITY:', average(waits.UTILITY)),
-    row('Taps on unbuilt slots:', `${of(entries, isType('disabledTap')).length}`),
+    row('Avg wait inside WEAPONS:', average(waits.weapons)),
+    row('Avg wait inside POWER:', average(waits.power)),
+    row('Avg wait inside UTILITY:', average(waits.utility)),
+    row('Avg visit to UPGRADES:', `${average(waits.upgrades)} (fight time, slowed)`),
   ];
 }
 
@@ -218,6 +233,7 @@ OCC.formatRunLog = function formatRunLog(runLog, combat, { config }) {
     '== DEFENSE ==', ...summarizeDefense(entries), '',
     '== MATERIALS & UTILITY ==', ...summarizeMaterials(entries, combat), '',
     '== POWER ==', ...summarizePower(entries, duration), '',
+    '== UPGRADES ==', ...summarizeUpgrades(entries, combat), '',
     '== TEMPO ==', ...summarizeTempo(entries, duration), '',
     '== FULL LOG ==', ...entries.map(formatEntry).filter((line) => line !== null),
   ].join('\n');

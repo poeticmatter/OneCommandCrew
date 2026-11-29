@@ -7,7 +7,7 @@ OCC.CONFIG = {
   wheel: {
     // Seconds for the dial to make one full lap, per wheel. Lower = faster.
     // Equal lap time = equal angular speed on every wheel. Upgrades will change these (one-way).
-    secondsPerLapByWheel: { main: 3.6, weapons: 3.6, power: 3.6, utility: 3.6 },
+    secondsPerLapByWheel: { main: 3.6, weapons: 3.6, power: 3.6, utility: 3.6, upgrades: 3.6 },
     // Dial holds still this long after a selection so the choice reads before it moves on.
     selectHoldSeconds: 0.2,
   },
@@ -57,6 +57,14 @@ OCC.CONFIG = {
     buildAmmo: { secondsPerMissile: 1.2, materialsPerMissile: 8 },
     collect: { pullSpeed: 900, pullAcceleration: 2400, pickupRadius: 40 },
     disruption: { disableSecondsPerChargeSecond: 2.5, maxDisableSeconds: 12 },
+  },
+
+  upgrades: {
+    intervalSeconds: 30,
+    // Each full lap of the Upgrades dial cuts this much off the wait for the next pick.
+    sweepBonusSeconds: 5,
+    // Fight speed while the Upgrades wheel is open (the dial itself runs at normal speed).
+    slowMotionFactor: 0.5,
   },
 
   materials: {
