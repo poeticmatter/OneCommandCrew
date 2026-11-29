@@ -70,7 +70,7 @@ function drawSlot(ctx, slot, slotIndex, slotCount, view) {
 }
 
 function drawCenter(ctx, wheel, view) {
-  const { layout, nav, config, effects } = view;
+  const { layout, nav, effects } = view;
   const { x, y } = layout.wheelCenter;
   const radius = layout.wheelInnerRadius - 18 + effects.wheelPunch * 14;
 
@@ -80,7 +80,7 @@ function drawCenter(ctx, wheel, view) {
   ctx.fill();
 
   // Progress ring: how long until the highlight steps again — the "think fast" clock.
-  const progress = nav.holdTimer > 0 ? 0 : nav.stepTimer / config.wheel.stepSeconds;
+  const progress = nav.holdTimer > 0 ? 0 : nav.stepTimer / wheel.stepSeconds;
   ctx.beginPath();
   ctx.arc(x, y, radius, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
   ctx.strokeStyle = wheel.color;

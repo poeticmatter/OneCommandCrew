@@ -188,3 +188,36 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** Log panel (text box + COPY LOG button) over the lower half of the end screen; also printed to the browser console. Tapping the panel doesn't restart; tapping above it does. Stats: result, time, hull left, settings used; offense (damage dealt, shots, resisted shots, enemy-prevented damage, average per shot, shots per power slot, per-weapon totals); defense (incoming raw, taken, prevented by shields split into matched / wrong / no shield, shields raised per type, expired unused, replaced early); tempo (actions per minute, average time in a sub-wheel before acting, tapped vs auto backs, DPS). Full timestamped event log (wheel entries, backs, fires, shields, telegraphs, hits, enemy defense swaps).
 - **By:** CLAUDE
 - **Notes:** The panel uses a real button, which breaks the one-button rule on the end screen. Fine as a playtest tool; decide whether it stays in the jam build.
+
+### 2026-11-29 10:55 — [DESIGN] — Playtest 1 feedback
+- **Decision:** Base speed (0.55 s/step) was too fast at first, but Starlight improved quickly over a couple of plays, which was super fun. Keep that learning curve.
+- **By:** HUMAN
+- **Notes:** First human playtest.
+
+### 2026-11-29 10:55 — [DESIGN] — Per-wheel speed; speed upgrades
+- **Decision:** Each wheel has its own speed; some wheels are fast by default, others slow. Upgrades can make a wheel faster or slower. Faster is beneficial if you can manage it (more done in less time). Speed upgrades are not reversible.
+- **By:** HUMAN
+- **Notes:** Upgrades come later; for now, slow the starting speed so a first-time player survives the opening, and make per-wheel speed configurable.
+
+### 2026-11-29 10:55 — [DESIGN] — Starting speed 0.9 s per step
+- **Decision:** Baseline step time 0.9 s (was 0.55 s).
+- **By:** HUMAN-CHOSE
+- **Options considered:** 0.75 s / **0.9 s (chosen)** / 1.1 s
+- **Notes:**
+
+### 2026-11-29 10:55 — [DESIGN] — All wheels start at equal speed for now
+- **Decision:** At launch every wheel (main, three weapons, shields) steps at 0.9 s. Per-wheel values exist in config for upgrades to change later.
+- **By:** HUMAN-CHOSE
+- **Options considered:** main fast, subs slow / main slow, subs fast / each weapon differs / **all equal for now (chosen)**
+- **Notes:**
+
+### 2026-11-29 10:55 — [DESIGN] — Fast/slow spread: small (±15%)
+- **Decision:** When wheels do start at different speeds, the gap between fast and slow is small, about ±15% around the base (e.g. 0.75 s vs 1.0 s around 0.9 s).
+- **By:** HUMAN-CHOSE
+- **Options considered:** **small ±15% (chosen)** / large ±30%
+- **Notes:** Not applied yet, since all wheels start equal.
+
+### 2026-11-29 10:55 — [DEV] — Per-wheel step speed in config
+- **Decision:** `config.wheel.stepSecondsByWheel` holds one value per wheel; each wheel steps at its own speed, the center progress ring follows it, and the run log prints all five values.
+- **By:** CLAUDE
+- **Notes:** Implementation of the HUMAN decision above.

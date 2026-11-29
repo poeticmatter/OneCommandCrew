@@ -5,7 +5,9 @@ OCC.CONFIG = {
   canvas: { width: 720, height: 1280 },
 
   wheel: {
-    stepSeconds: 0.55,
+    // Seconds per highlight step, per wheel (keys = wheel ids). Lower = faster.
+    // All equal at launch; upgrades will make individual wheels faster or slower (one-way).
+    stepSecondsByWheel: { main: 0.9, laser: 0.9, missile: 0.9, ion: 0.9, defense: 0.9 },
     // Highlight holds still this long after a selection so the choice reads before it moves on.
     selectHoldSeconds: 0.2,
     // 'slot': the back slot must be tapped to leave a sub-wheel.

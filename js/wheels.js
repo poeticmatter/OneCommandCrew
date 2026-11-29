@@ -4,6 +4,12 @@ window.OCC = window.OCC || {};
 OCC.MAIN_WHEEL = 'main';
 OCC.DEFENSE_WHEEL = 'defense';
 
+function stepSecondsFor(config, wheelId) {
+  const stepSeconds = config.wheel.stepSecondsByWheel[wheelId];
+  if (!(stepSeconds > 0)) throw new Error(`config.wheel.stepSecondsByWheel.${wheelId} must be a positive number`);
+  return stepSeconds;
+}
+
 OCC.buildWheels = function buildWheels(config) {
   const wheels = {};
   const backSlot = { kind: 'back', label: 'BACK', color: '#6b7390' };
@@ -12,14 +18,17 @@ OCC.buildWheels = function buildWheels(config) {
     kind: 'enter', target: weapon.id, label: weapon.name, color: weapon.color,
   }));
   mainSlots.push({ kind: 'enter', target: OCC.DEFENSE_WHEEL, label: config.defense.name, color: config.defense.color });
-  wheels[OCC.MAIN_WHEEL] = { id: OCC.MAIN_WHEEL, title: 'COMMAND', color: '#e8ecff', slots: mainSlots };
+  wheels[OCC.MAIN_WHEEL] = { id: OCC.MAIN_WHEEL, title: 'COMMAND', color: '#e8ecff', slots: mainSlots, stepSeconds: stepSecondsFor(config, OCC.MAIN_WHEEL) };
 
   config.weapons.forEach((weapon, weaponIndex) => {
     const fireSlots = weapon.damage.map((damage, power) => ({
       kind: 'fire', weaponIndex, power, damage,
       label: `${weapon.name} ${power + 1}`, color: weapon.color,
     }));
-    wheels[weapon.id] = { id: weapon.id, title: weapon.name, color: weapon.color, slots: [...fireSlots, backSlot] };
+    wheels[weapon.id] = {
+      id: weapon.id, title: weapon.name, color: weapon.color, slots: [...fireSlots, backSlot],
+      stepSeconds: stepSecondsFor(config, weapon.id),
+    };
   });
 
   const attackColorById = Object.fromEntries(config.enemyAttacks.types.map((type) => [type.id, type.color]));
@@ -29,6 +38,7 @@ OCC.buildWheels = function buildWheels(config) {
   }));
   wheels[OCC.DEFENSE_WHEEL] = {
     id: OCC.DEFENSE_WHEEL, title: config.defense.name, color: config.defense.color, slots: [...defendSlots, backSlot],
+    stepSeconds: stepSecondsFor(config, OCC.DEFENSE_WHEEL),
   };
   return wheels;
 };
@@ -50,12 +60,13 @@ OCC.updateNav = function updateNav(nav, wheels, dt, wheelConfig) {
   if (nav.holdTimer > 0) {
     return { nav: { ...nav, holdTimer: Math.max(0, nav.holdTimer - dt) }, events: [] };
   }
+  const { stepSeconds } = wheels[nav.wheelId];
   const stepTimer = nav.stepTimer + dt;
-  if (stepTimer < wheelConfig.stepSeconds) {
+  if (stepTimer < stepSeconds) {
     return { nav: { ...nav, stepTimer }, events: [] };
   }
   const slotCount = wheels[nav.wheelId].slots.length;
-  const stepped = { ...nav, stepTimer: stepTimer - wheelConfig.stepSeconds, index: (nav.index + 1) % slotCount };
+  const stepped = { ...nav, stepTimer: stepTimer - stepSeconds, index: (nav.index + 1) % slotCount };
   const landedOnBack = OCC.currentSlot(stepped, wheels).kind === 'back';
   if (landedOnBack && wheelConfig.backMode === 'auto') {
     return { nav: returnToMain(stepped), events: ['autoBack'] };

@@ -13,7 +13,7 @@ const slotMode = { ...config.wheel, backMode: 'slot' };
 const autoMode = { ...config.wheel, backMode: 'auto' };
 
 function stepOnce(nav, wheelConfig) {
-  return OCC.updateNav({ ...nav, holdTimer: 0 }, wheels, wheelConfig.stepSeconds, wheelConfig);
+  return OCC.updateNav({ ...nav, holdTimer: 0 }, wheels, wheels[nav.wheelId].stepSeconds, wheelConfig);
 }
 
 test('entering a sub-wheel always starts at slot 1', () => {
@@ -45,6 +45,16 @@ test('auto-back mode leaves the sub-wheel when the highlight reaches back', () =
   }
   assert.ok(events.includes('autoBack'));
   assert.strictEqual(nav.wheelId, OCC.MAIN_WHEEL);
+});
+
+test('each wheel steps at its own configured speed', () => {
+  const customConfig = { ...config, wheel: { ...config.wheel, stepSecondsByWheel: { ...config.wheel.stepSecondsByWheel, main: 0.5, laser: 2 } } };
+  const customWheels = OCC.buildWheels(customConfig);
+  let nav = OCC.createNav();
+  assert.deepStrictEqual(OCC.updateNav(nav, customWheels, 0.6, slotMode).events, ['step']);
+  nav = OCC.selectSlot(nav, customWheels, slotMode).nav;
+  nav = { ...nav, holdTimer: 0 };
+  assert.deepStrictEqual(OCC.updateNav(nav, customWheels, 0.6, slotMode).events, []);
 });
 
 test('slot mode wraps past the back slot to slot 1', () => {

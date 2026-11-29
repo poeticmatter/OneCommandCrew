@@ -148,7 +148,8 @@ OCC.formatRunLog = function formatRunLog(runLog, combat, { config, backMode }) {
   const header = [
     `ONE COMMAND CREW — run log`,
     `Result: ${outcome} in ${formatClock(combat.elapsed)}   Hull left: ${n(combat.player.hp)} / ${n(config.player.maxHp)}   Enemy hull left: ${n(combat.enemy.hp)} / ${n(config.enemy.maxHp)}`,
-    `Settings: step ${config.wheel.stepSeconds}s, back mode ${backMode}, attack countdown ${config.enemyAttacks.countdownSeconds}s, enemy swap ${config.enemy.defenseSwapSeconds}s`,
+    `Wheel step seconds: ${Object.entries(config.wheel.stepSecondsByWheel).map(([wheelId, seconds]) => `${wheelId} ${seconds}`).join(', ')}`,
+    `Settings: back mode ${backMode}, attack countdown ${config.enemyAttacks.countdownSeconds}s, enemy swap ${config.enemy.defenseSwapSeconds}s`,
   ];
   return [
     ...header, '',
