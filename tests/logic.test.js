@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 global.window = global;
-['config', 'format', 'wheels', 'power', 'enemy', 'units', 'materials', 'utility', 'upgrades', 'combat', 'run-log']
+['config', 'format', 'wheels', 'shields', 'enemy', 'units', 'materials', 'utility', 'upgrades', 'combat', 'run-log']
   .forEach((file) => require(`../js/game/${file}.js`));
 
 const config = OCC.CONFIG;
@@ -37,26 +37,32 @@ test('tapping in the last 5% of a weapon slot is a sweet spot; earlier is not', 
   assert.ok(!OCC.selectSlot(atPosition(nav, 0.2), wheels, config).action.isSweetSpot);
 });
 
-test('the dial counts laps past the mark', () => {
-  const nav = atPosition(enter(OCC.POWER_WHEEL), 0.95);
-  const result = OCC.updateNav(nav, wheels, wheels[OCC.POWER_WHEEL].lapSeconds * 0.1);
-  assert.ok(result.events.includes('lap'));
-  assert.strictEqual(result.nav.lapsPassed, 1);
+test('an untouched full lap of COMMAND is an idle lap', () => {
+  const nav = { ...OCC.createNav(), position: 0.95 };
+  const result = OCC.updateNav(nav, wheels, wheels[OCC.MAIN_WHEEL].lapSeconds * 0.1);
+  assert.ok(result.events.includes('idleLap'));
 });
 
-test('re-picking the same power system adds levels up to the cap', () => {
-  let power = OCC.createPower();
-  power = OCC.applyPowerPick(power, 'shields', 3, config.power).power;
-  power = OCC.applyPowerPick(power, 'shields', 20, config.power).power;
-  assert.strictEqual(power.levels.shields, config.power.maxLevel);
+test('after a tap, the next pass of the mark only starts the idle lap', () => {
+  const tapped = OCC.selectSlot({ ...OCC.createNav(), position: 0.1 }, wheels, config).nav; // enter WEAPONS
+  const back = OCC.selectSlot(tapped, wheels, config).nav; // fire lasers, back on COMMAND
+  const result = OCC.updateNav({ ...back, position: 0.99, holdTimer: 0 }, wheels, 0.1);
+  assert.ok(!result.events.includes('idleLap'));
+  assert.ok(result.nav.isIdleLapArmed);
 });
 
-test('switching the boost makes the old system fade instead of dropping at once', () => {
-  let power = OCC.applyPowerPick(OCC.createPower(), 'weapons', 4, config.power).power;
-  power = OCC.applyPowerPick(power, 'shields', 0, config.power).power;
-  assert.strictEqual(power.levels.weapons, 5);
-  power = OCC.updatePowerFade(power, config.power.fadeSecondsPerLevel + 0.01, config.power);
-  assert.strictEqual(power.levels.weapons, 4);
+test('each shield charge adds less than the one before', () => {
+  const at = (charge) => OCC.shieldReduction({ charge }, 'laser', config.shields);
+  assert.ok(at(1) - at(0) > at(2) - at(1));
+});
+
+test('shields never stop all the damage', () => {
+  assert.ok(OCC.shieldReduction({ charge: 1000 }, 'laser', config.shields) < 1);
+});
+
+test('shield charge decays over time', () => {
+  const shield = OCC.decayShield({ charge: 2 }, config.shields.decaySecondsPerCharge, config.shields);
+  assert.strictEqual(shield.charge, 1);
 });
 
 test('railgun puts most of its damage into the exposed system', () => {
@@ -92,8 +98,8 @@ test('a destroyed system goes offline and the overflow spills onto the hull', ()
 });
 
 test('shields reduce enemy lasers more than enemy missiles', () => {
-  const power = OCC.createPower();
-  assert.ok(OCC.shieldReduction(power, 'laser', config.power) > OCC.shieldReduction(power, 'missile', config.power));
+  const shield = { charge: 2 };
+  assert.ok(OCC.shieldReduction(shield, 'laser', config.shields) > OCC.shieldReduction(shield, 'missile', config.shields));
 });
 
 test('an interceptor drone with no targets hits the hull', () => {

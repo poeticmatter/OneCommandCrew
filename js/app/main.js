@@ -72,7 +72,6 @@ window.OCC = window.OCC || {};
 
   function performAction(action) {
     if (action.kind === 'fire') return applyCombatResult(OCC.applyFire(game.combat, action.weaponId, action.isSweetSpot, game.config));
-    if (action.kind === 'power') return applyCombatResult(OCC.applyPower(game.combat, action.systemId, action.lapsPassed, game.config));
     if (action.kind === 'hold') return applyCombatResult(OCC.startUtility(game.combat, action.utilityId));
     if (action.kind === 'upgrade') return pickUpgrade(action);
     if (action.kind === 'enter') return recordEntries([{ type: 'enter', wheelId: action.target }]);
@@ -109,10 +108,11 @@ window.OCC = window.OCC || {};
     applyCombatResult(OCC.endUtility(game.combat, game.config));
   }
 
-  function onDialLap() {
-    const wheelId = game.nav.wheelId;
-    if (wheelId === OCC.POWER_WHEEL) recordEntries([{ type: 'powerLap', lapsPassed: game.nav.lapsPassed }]);
-    if (wheelId === OCC.UPGRADES_WHEEL) applyCombatResult(OCC.applyUpgradeSweep(game.combat, game.config.upgrades));
+  function onDialEvents(events) {
+    if (events.includes('idleLap')) applyCombatResult(OCC.applyIdleLap(game.combat, game.config));
+    if (events.includes('lap') && game.nav.wheelId === OCC.UPGRADES_WHEEL) {
+      applyCombatResult(OCC.applyUpgradeSweep(game.combat, game.config.upgrades));
+    }
   }
 
   function isSlowMotion() {
@@ -125,7 +125,7 @@ window.OCC = window.OCC || {};
     if (!game.combat.outcome) {
       const navResult = OCC.updateNav(game.nav, game.wheels, realDt);
       game.nav = navResult.nav;
-      if (navResult.events.includes('lap')) onDialLap();
+      onDialEvents(navResult.events);
       OCC.playNavFeedback(navResult.events, game);
     }
     applyCombatResult(OCC.updateCombat(game.combat, fightDt, game.config));

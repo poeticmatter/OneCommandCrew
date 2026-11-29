@@ -14,7 +14,7 @@ function drawTitleScreen(ctx, view) {
     lines: [
       'Tap when the dial is on what you want.',
       'WEAPONS: tap at the very end of a slot for ×2.',
-      'POWER: every lap past the mark adds boost.',
+      'Leave COMMAND alone for a full lap: shields up.',
       'UTILITY: hold. Release to finish.',
       'UPGRADES: time slows. A pick every 30s.',
       'Every action returns you to COMMAND.',

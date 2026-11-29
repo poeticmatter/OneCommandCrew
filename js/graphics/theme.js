@@ -32,9 +32,8 @@ OCC.THEME = {
 
   // Keyed by wheel id. title shows in the wheel center; hint under it.
   wheels: {
-    main: { title: 'COMMAND', color: '#e8ecff' },
+    main: { title: 'COMMAND', color: '#7cf2c8', hint: 'idle lap = shield' },
     weapons: { title: 'WEAPONS', color: '#ff4d6d', hint: 'tap at the end' },
-    power: { title: 'POWER', color: '#ffd23f', hint: 'laps = boost' },
     utility: { title: 'UTILITY', color: '#3fd0ff', hint: 'hold' },
     upgrades: { title: 'UPGRADES', color: '#c9a2ff', hint: 'time slowed' },
   },
@@ -43,7 +42,6 @@ OCC.THEME = {
   slots: {
     main: {
       weapons: { label: 'WEAPONS', color: '#ff4d6d' },
-      power: { label: 'POWER', color: '#ffd23f' },
       utility: { label: 'UTILITY', color: '#3fd0ff' },
       upgrades: { label: 'UPGRADES', color: '#c9a2ff' },
     },
@@ -52,11 +50,6 @@ OCC.THEME = {
       railgun: { label: 'RAILGUN', color: '#ff8a3d' },
       missile: { label: 'MISSILES', color: '#ffb000' },
       interceptors: { label: 'INTERCEPT', color: '#ffe066' },
-    },
-    power: {
-      shields: { label: 'SHIELDS', color: '#7cf2c8' },
-      weapons: { label: 'WEAPONS', color: '#ff6b8a' },
-      mechanics: { label: 'MECHANICS', color: '#3fd0ff' },
     },
     utility: {
       repair: { label: 'REPAIR', color: '#2fd18a' },
@@ -73,7 +66,7 @@ OCC.THEME = {
   },
 
   enemySystems: { laser: '#ff4d6d', missile: '#ffb000', interceptor: '#ff8a3d' },
-  powerSystems: { shields: '#7cf2c8', weapons: '#ff6b8a', mechanics: '#3fd0ff' },
+  shield: { laser: '#7cf2c8', missile: '#4fa3c7' },
   units: { player: '#ffe066', enemy: '#ff5a5a', playerMissile: '#ffb000', perfectMissile: '#ffffff' },
   pickup: '#3fd0ff',
 

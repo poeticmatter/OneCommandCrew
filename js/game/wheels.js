@@ -3,7 +3,6 @@ window.OCC = window.OCC || {};
 
 OCC.MAIN_WHEEL = 'main';
 OCC.WEAPONS_WHEEL = 'weapons';
-OCC.POWER_WHEEL = 'power';
 OCC.UTILITY_WHEEL = 'utility';
 OCC.UPGRADES_WHEEL = 'upgrades';
 
@@ -17,23 +16,18 @@ function lapSecondsFor(config, wheelId) {
 OCC.buildWheels = function buildWheels(config) {
   const wheel = (id, slots, rules = {}) => ({ id, lapSeconds: lapSecondsFor(config, id), slots, ...rules });
   return {
+    // A full untouched lap past the mark charges shields (see updateNav 'idleLap').
     [OCC.MAIN_WHEEL]: wheel(OCC.MAIN_WHEEL, [
       { id: 'weapons', kind: 'enter', target: OCC.WEAPONS_WHEEL },
-      { id: 'power', kind: 'enter', target: OCC.POWER_WHEEL },
       { id: 'utility', kind: 'enter', target: OCC.UTILITY_WHEEL },
       { id: 'upgrades', kind: 'enter', target: OCC.UPGRADES_WHEEL },
-    ]),
+    ], { hasLapMark: true, chargesShieldOnIdleLap: true }),
     [OCC.WEAPONS_WHEEL]: wheel(OCC.WEAPONS_WHEEL, [
       { id: 'laser', kind: 'fire', weaponId: 'laser' },
       { id: 'railgun', kind: 'fire', weaponId: 'railgun' },
       { id: 'missile', kind: 'fire', weaponId: 'missile' },
       { id: 'interceptors', kind: 'fire', weaponId: 'interceptors' },
     ], { hasSweetSpots: true }),
-    [OCC.POWER_WHEEL]: wheel(OCC.POWER_WHEEL, [
-      { id: 'shields', kind: 'power', systemId: 'shields' },
-      { id: 'weapons', kind: 'power', systemId: 'weapons' },
-      { id: 'mechanics', kind: 'power', systemId: 'mechanics' },
-    ], { hasLapMark: true }),
     [OCC.UTILITY_WHEEL]: wheel(OCC.UTILITY_WHEEL, [
       { id: 'repair', kind: 'hold', utilityId: 'repair' },
       { id: 'buildAmmo', kind: 'hold', utilityId: 'buildAmmo' },
@@ -53,7 +47,9 @@ OCC.buildWheels = function buildWheels(config) {
 // position: 0..1 around the current wheel, starting at the top (the lap mark).
 OCC.createNav = function createNav() {
   // isHolding: a Utility slot is being held; the dial is frozen until release.
-  return { wheelId: OCC.MAIN_WHEEL, position: 0, mainPosition: 0, lapsPassed: 0, holdTimer: 0, isHolding: false };
+  // isIdleLapArmed: the COMMAND dial has passed the mark since the last tap, so the next pass completes an untouched lap.
+  // The run starts with the dial on the mark, so the first lap already counts.
+  return { wheelId: OCC.MAIN_WHEEL, position: 0, mainPosition: 0, lapsPassed: 0, holdTimer: 0, isHolding: false, isIdleLapArmed: true };
 };
 
 OCC.slotIndexAt = function slotIndexAt(position, slotCount) {
@@ -72,7 +68,8 @@ OCC.currentSlot = function currentSlot(nav, wheels) {
   return wheels[nav.wheelId].slots[OCC.currentSlotIndex(nav, wheels)];
 };
 
-// Advances the dial. Events: 'step' when it crosses into a new slot, 'lap' when it passes the mark.
+// Advances the dial. Events: 'step' when it crosses into a new slot, 'lap' when it passes the mark,
+// 'idleLap' when a lap-charging wheel completes a full lap with no tap.
 OCC.updateNav = function updateNav(nav, wheels, dt) {
   if (nav.isHolding) return { nav, events: [] };
   if (nav.holdTimer > 0) {
@@ -85,6 +82,10 @@ OCC.updateNav = function updateNav(nav, wheels, dt) {
   const next = { ...nav, position: advanced % 1, lapsPassed: nav.lapsPassed + (hasLapped ? 1 : 0) };
   const events = [];
   if (hasLapped) events.push('lap');
+  if (hasLapped && wheel.chargesShieldOnIdleLap) {
+    if (nav.isIdleLapArmed) events.push('idleLap');
+    next.isIdleLapArmed = true;
+  }
   if (OCC.currentSlotIndex(next, wheels) !== previousSlot) events.push('step');
   return { nav: next, events };
 };
@@ -94,13 +95,15 @@ function returnToMain(nav, holdSeconds) {
 }
 
 // Tap. Returns { nav, action }: action is the chosen slot plus how it was chosen.
-OCC.selectSlot = function selectSlot(nav, wheels, config) {
+OCC.selectSlot = function selectSlot(tappedNav, wheels, config) {
+  // Any tap breaks the current idle lap.
+  const nav = { ...tappedNav, isIdleLapArmed: false };
   const wheel = wheels[nav.wheelId];
   const slot = OCC.currentSlot(nav, wheels);
   const holdSeconds = config.wheel.selectHoldSeconds;
   if (slot.kind === 'disabled') return { nav, action: slot };
   if (slot.kind === 'enter') {
-    // Sub-wheels always start at slot 1 (and at the Power lap mark); only the main wheel resumes.
+    // Sub-wheels always start at slot 1 (at the top); only the main wheel resumes.
     const entered = { ...nav, wheelId: slot.target, position: 0, mainPosition: nav.position, lapsPassed: 0, holdTimer: holdSeconds };
     return { nav: entered, action: slot };
   }

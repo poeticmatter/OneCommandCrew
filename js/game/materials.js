@@ -32,11 +32,11 @@ OCC.spawnMaterials = function spawnMaterials(state, { x, y, value }) {
   return { ...state, pickups, nextId };
 };
 
-function pullToward(pickup, target, dt, { pullSpeed, pullAcceleration }, pullMultiplier) {
+function pullToward(pickup, target, dt, { pullSpeed, pullAcceleration }) {
   const dx = target.x - pickup.x;
   const dy = target.y - pickup.y;
   const distance = Math.hypot(dx, dy) || 1;
-  const speed = Math.min(pullSpeed * pullMultiplier, Math.hypot(pickup.vx, pickup.vy) + pullAcceleration * pullMultiplier * dt);
+  const speed = Math.min(pullSpeed, Math.hypot(pickup.vx, pickup.vy) + pullAcceleration * dt);
   const vx = (dx / distance) * speed;
   const vy = (dy / distance) * speed;
   return { ...pickup, isPulled: true, vx, vy, x: pickup.x + vx * dt, y: pickup.y + vy * dt };
@@ -56,7 +56,7 @@ function isGone(pickup, lifeSeconds, canvas) {
 }
 
 // isCollecting: Utility → Collect is being held. Emits aggregated 'materialsCollected' / 'materialsLost'.
-OCC.updatePickups = function updatePickups(state, dt, { isCollecting, pullMultiplier }, config, events) {
+OCC.updatePickups = function updatePickups(state, dt, { isCollecting }, config, events) {
   const target = OCC.WORLD.playerShip;
   const collectConfig = config.utility.collect;
   let collected = 0;
@@ -64,7 +64,7 @@ OCC.updatePickups = function updatePickups(state, dt, { isCollecting, pullMultip
   const pickups = [];
   state.pickups.forEach((pickup) => {
     const aged = { ...pickup, age: pickup.age + dt };
-    const moved = isCollecting ? pullToward(aged, target, dt, collectConfig, pullMultiplier) : drift(aged, dt);
+    const moved = isCollecting ? pullToward(aged, target, dt, collectConfig) : drift(aged, dt);
     if (Math.hypot(target.x - moved.x, target.y - moved.y) <= collectConfig.pickupRadius && isCollecting) {
       collected += moved.value;
     } else if (!isCollecting && isGone(moved, config.materials.driftLifeSeconds, config.canvas)) {

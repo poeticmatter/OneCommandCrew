@@ -12,7 +12,7 @@ OCC.LAYOUT = {
   highlightLift: 20,
   playerStatusY: 1040,
   playerHullBar: { x: 40, y: 1080, width: 640, height: 44 },
-  powerRowY: 1162,
+  shieldRowY: 1162,
   tapHintY: 1240,
   enemyTarget: { x: 360, y: 80 },
   playerOrigin: { x: 360, y: 1100 },

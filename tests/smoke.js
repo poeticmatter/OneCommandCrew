@@ -41,7 +41,9 @@ for (let frame = 0; frame < frames; frame++) {
   now += 16.7;
   frameCallback(now);
   if (frame === releaseAt) key('keyup');
-  if (frame % 37 === 0) {
+  // Alternate 5 s of random tapping with 8 s of idling, so idle laps (shields) get exercised too.
+  const isIdleStretch = frame % 780 >= 300;
+  if (frame % 37 === 0 && !isIdleStretch) {
     key('keydown');
     releaseAt = frame + Math.floor(Math.random() * 30);
   }

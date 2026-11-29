@@ -69,7 +69,7 @@ function onEnemyLaserHit(event, game) {
       OCC.addShake(effects, config.feel.shakeOnPlayerHit);
       OCC.addBurst(effects, { x: to.x, y: to.y, color: OCC.THEME.enemySystems.laser, count: 40, speed: 700 });
       OCC.addPop(effects, { x: to.x, y: to.y - 70, text: `-${OCC.formatNumber(event.damage)}`, color: OCC.THEME.palette.danger, size: 66 });
-      OCC.addPop(effects, { x: to.x + 150, y: to.y - 20, text: `shield ${OCC.formatNumber(event.prevented)}`, color: OCC.THEME.powerSystems.shields, size: 28 });
+      OCC.addPop(effects, { x: to.x + 150, y: to.y - 20, text: `shield ${OCC.formatNumber(event.prevented)}`, color: OCC.THEME.shield.laser, size: 28 });
       OCC.addFlash(effects, OCC.THEME.palette.dangerFlash, 0.4);
       game.displayPlayerHullTarget = event.hullAfter;
     },
@@ -143,9 +143,11 @@ const COMBAT_EVENT_HANDLERS = {
     OCC.addPop(game.effects, { x: 360, y: systemRowY(event.systemId), text: 'REBOOTED', color: OCC.THEME.palette.textDim, size: 26 });
   },
   exposedSwap: (event, game) => game.sfx.enemySwap(),
-  powerPick: (event, game) => {
-    game.sfx.defenseUp();
-    OCC.addPop(game.effects, { x: 360, y: OCC.LAYOUT.powerRowY - 40, text: `+${event.levelsAdded} ${event.systemId.toUpperCase()}`, color: OCC.THEME.wheels.power.color, size: 40 + event.levelsAdded * 4 });
+  shieldCharged: (event, game) => {
+    game.sfx.lap(Math.round(event.charge));
+    game.effects.wheelPunch = 1;
+    OCC.addFlash(game.effects, OCC.THEME.shield.laser, 0.1);
+    OCC.addPop(game.effects, { x: 360, y: OCC.LAYOUT.shieldRowY - 40, text: `SHIELD ${Math.round(event.laserReduction * 100)}%`, color: OCC.THEME.shield.laser, size: 40 });
   },
   countdownTick: (event, game) => {
     const isUrgent = event.secondsLeft <= game.config.feel.lowCountdownSeconds;
@@ -218,7 +220,7 @@ OCC.playNavFeedback = function playNavFeedback(events, game) {
     if (event === 'step') {
       game.sfx.tick(OCC.currentSlotIndex(game.nav, game.wheels), isTense);
       game.effects.slotPunch = 0.5;
-    } else if (event === 'lap' && game.wheels[game.nav.wheelId].hasLapMark) {
+    } else if (event === 'lap' && game.nav.wheelId === OCC.UPGRADES_WHEEL) {
       game.sfx.lap(game.nav.lapsPassed);
       game.effects.wheelPunch = 1;
     }

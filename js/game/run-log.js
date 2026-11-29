@@ -28,7 +28,6 @@ const row = (label, value) => `${label.padEnd(30)}${value}`;
 const ENTRY_FORMATTERS = {
   enter: (entry) => `enter ${entry.wheelId.toUpperCase()}`,
   back: () => 'back to COMMAND',
-  powerLap: (entry) => `power dial passed the mark (lap ${entry.lapsPassed})`,
   playerFire: (entry) => {
     const systemPart = entry.systemDamage ? `, ${n(entry.systemDamage)} to ${entry.systemId}` : '';
     return `FIRE ${entry.weaponId.toUpperCase()}${entry.isSweetSpot ? ' PERFECT' : ''} → hull ${n(entry.hullDamage)}${systemPart}  | enemy hull ${n(entry.hullAfter)}`;
@@ -56,7 +55,7 @@ const ENTRY_FORMATTERS = {
   systemDestroyed: (entry) => `ENEMY ${entry.systemId.toUpperCase()} SYSTEM OFFLINE`,
   systemRebooted: (entry) => `enemy ${entry.systemId} system rebooted`,
   exposedSwap: (entry) => `enemy exposes ${entry.systemId}`,
-  powerPick: (entry) => `POWER → ${entry.systemId.toUpperCase()} +${entry.levelsAdded} (now ${entry.levelAfter})${entry.previousBoosted && entry.previousBoosted !== entry.systemId ? `, ${entry.previousBoosted} starts fading` : ''}`,
+  shieldCharged: (entry) => `SHIELD charged by idle lap: charge ${entry.charge.toFixed(2)} → ${Math.round(entry.laserReduction * 100)}% vs lasers, ${Math.round(entry.missileReduction * 100)}% vs missiles`,
   utilityStart: (entry) => `HOLD ${entry.utilityId.toUpperCase()}`,
   utilityEnd: (entry) => {
     const results = {
@@ -176,29 +175,25 @@ function summarizeUpgrades(entries, combat) {
   ];
 }
 
-// How long each Power system held the boost, from its pick until a different system was picked (or the run ended).
-function summarizePower(entries, durationSeconds) {
-  const picks = of(entries, isType('powerPick'));
-  const boostedSeconds = { shields: 0, weapons: 0, mechanics: 0 };
-  picks.forEach((pick, index) => {
-    const isNewBoost = index === 0 || picks[index - 1].systemId !== pick.systemId;
-    if (!isNewBoost) return;
-    const nextSwitch = picks.slice(index + 1).find((later) => later.systemId !== pick.systemId);
-    boostedSeconds[pick.systemId] += (nextSwitch ? nextSwitch.time : durationSeconds) - pick.time;
-  });
-  return OCC.POWER_SYSTEMS.map((systemId) => {
-    const systemPicks = of(picks, (pick) => pick.systemId === systemId);
-    const peak = systemPicks.reduce((best, pick) => Math.max(best, pick.levelAfter), 0);
-    const added = sum(systemPicks, (pick) => pick.levelsAdded);
-    return row(`  ${systemId}:`, `${systemPicks.length} picks, +${added} levels, peak ${peak}, boosted ${Math.round(boostedSeconds[systemId])}s (${percent(boostedSeconds[systemId], durationSeconds)})`);
-  });
+// Shields come from untouched COMMAND laps; this shows how often you idled and how strong it was when hit.
+function summarizeShields(entries, durationSeconds) {
+  const charges = of(entries, isType('shieldCharged'));
+  const laserHits = of(entries, (entry) => entry.type === 'enemyLaserHit' || (entry.type === 'droneShot' && entry.owner === 'enemy' && entry.targetKind === 'hull'));
+  const peak = charges.reduce((best, entry) => Math.max(best, entry.laserReduction), 0);
+  const averageAtHit = laserHits.length ? sum(laserHits, (entry) => entry.prevented / entry.rawDamage) / laserHits.length : 0;
+  const unshielded = of(laserHits, (entry) => entry.prevented === 0).length;
+  return [
+    row('Idle laps (charges):', `${charges.length}  (${(charges.length / Math.max(1, durationSeconds / 60)).toFixed(1)} per minute)`),
+    row('Peak shield vs lasers:', `${Math.round(peak * 100)}%`),
+    row('Avg shield when laser hit:', `${Math.round(averageAtHit * 100)}%  (laser/drone hits with no shield: ${unshielded} of ${laserHits.length})`),
+  ];
 }
 
-// Time from entering a sub-wheel to acting in it: a direct read on "thinking fast" (and on Power patience).
+// Time from entering a sub-wheel to acting in it: a direct read on "thinking fast".
 function summarizeTempo(entries, durationSeconds) {
-  const isAction = (entry) => ['playerFire', 'powerPick', 'fireFailed', 'utilityStart', 'upgradeTaken', 'back'].includes(entry.type)
+  const isAction = (entry) => ['playerFire', 'fireFailed', 'utilityStart', 'upgradeTaken', 'back'].includes(entry.type)
     || (['missileLaunched', 'dronesDeployed'].includes(entry.type) && entry.owner === 'player');
-  const waits = { weapons: [], power: [], utility: [], upgrades: [] };
+  const waits = { weapons: [], utility: [], upgrades: [] };
   let entered = null;
   entries.forEach((entry) => {
     if (entry.type === 'enter') {
@@ -209,11 +204,10 @@ function summarizeTempo(entries, durationSeconds) {
     }
   });
   const average = (list) => (list.length ? `${(sum(list, (value) => value) / list.length).toFixed(2)}s` : '—');
-  const actionCount = waits.weapons.length + waits.power.length + waits.utility.length + of(entries, isType('upgradeTaken')).length;
+  const actionCount = waits.weapons.length + waits.utility.length + of(entries, isType('upgradeTaken')).length;
   return [
     row('Actions:', `${actionCount}  (${(actionCount / Math.max(1, durationSeconds / 60)).toFixed(1)} per minute)`),
     row('Avg wait inside WEAPONS:', average(waits.weapons)),
-    row('Avg wait inside POWER:', average(waits.power)),
     row('Avg wait inside UTILITY:', average(waits.utility)),
     row('Avg visit to UPGRADES:', `${average(waits.upgrades)} (fight time, slowed)`),
   ];
@@ -232,7 +226,7 @@ OCC.formatRunLog = function formatRunLog(runLog, combat, { config }) {
     '== INTERCEPTION ==', ...summarizeInterception(entries), '',
     '== DEFENSE ==', ...summarizeDefense(entries), '',
     '== MATERIALS & UTILITY ==', ...summarizeMaterials(entries, combat), '',
-    '== POWER ==', ...summarizePower(entries, duration), '',
+    '== SHIELDS ==', ...summarizeShields(entries, duration), '',
     '== UPGRADES ==', ...summarizeUpgrades(entries, combat), '',
     '== TEMPO ==', ...summarizeTempo(entries, duration), '',
     '== FULL LOG ==', ...entries.map(formatEntry).filter((line) => line !== null),

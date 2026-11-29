@@ -2,7 +2,7 @@
 // The run's effective config = base config with every taken upgrade applied in order (see applyUpgrades).
 window.OCC = window.OCC || {};
 
-const SPEED_UPGRADE_WHEELS = ['main', 'weapons', 'power', 'utility'];
+const SPEED_UPGRADE_WHEELS = ['main', 'weapons', 'utility'];
 const OFFER_CATEGORIES = ['stat', 'speed', 'effect'];
 
 function scale(path, factor) {
@@ -37,18 +37,18 @@ const UPGRADE_POOL = [
   { id: 'missileDamage', category: 'stat', text: 'MISSILES +25%', apply: scale('weapons.missile.damage', 1.25) },
   { id: 'droneDamage', category: 'stat', text: 'DRONE DMG +30%', apply: scale('weapons.interceptors.hullDamage', 1.3) },
   { id: 'repairRate', category: 'stat', text: 'REPAIR +30%', apply: scale('utility.repair.hullPerSecond', 1.3) },
-  { id: 'shieldBase', category: 'stat', text: 'SHIELDS +8%', apply: add('power.shieldLaserReductionBase', 0.08) },
+  { id: 'shieldStep', category: 'stat', text: 'SHIELD LAPS +25%', apply: add('shields.stepFraction', 0.1, { max: 0.8 }) },
 
   { id: 'sweetSpot', category: 'effect', text: 'PERFECT ZONE +5%', apply: add('weapons.sweetSpotFraction', 0.05, { max: 0.4 }) },
   { id: 'droneCap', category: 'effect', text: 'DRONE CAP +1', apply: add('weapons.interceptors.maxActive', 1) },
   { id: 'jamCap', category: 'effect', text: 'JAM CAP +4s', apply: add('utility.disruption.maxDisableSeconds', 4) },
-  { id: 'powerCap', category: 'effect', text: 'POWER CAP +3', apply: add('power.maxLevel', 3) },
+  { id: 'shieldLasts', category: 'effect', text: 'SHIELD LASTS +33%', apply: scale('shields.decaySecondsPerCharge', 4 / 3) },
   { id: 'ammoCap', category: 'effect', text: 'AMMO CAP +4', apply: add('player.maxMissileAmmo', 4) },
   { id: 'salvage', category: 'effect', text: 'SALVAGE +50%', apply: compose(scale('materials.hullDamagePerMaterial', 1 / 1.5), scale('materials.systemDamagePerMaterial', 1 / 1.5)) },
   { id: 'cheapAmmo', category: 'effect', text: 'AMMO COST -2', apply: add('utility.buildAmmo.materialsPerMissile', -2, { min: 2 }) },
   { id: 'longDrift', category: 'effect', text: 'DRIFT +5s', apply: add('materials.driftLifeSeconds', 5) },
   { id: 'hull', category: 'effect', text: 'HULL +10%', apply: scale('player.maxHull', 1.1) },
-  { id: 'missileShield', category: 'effect', text: 'MSL SHIELD +10%', apply: add('power.shieldMissileReductionBase', 0.1) },
+  { id: 'missileShield', category: 'effect', text: 'MSL SHIELD +10%', apply: add('shields.maxMissileReduction', 0.1, { max: 0.7 }) },
   { id: 'repairRamp', category: 'effect', text: 'REPAIR RAMP +50%', apply: scale('utility.repair.rampPerSecond', 1.5) },
 
   ...SPEED_UPGRADE_WHEELS.map((wheelId) => ({

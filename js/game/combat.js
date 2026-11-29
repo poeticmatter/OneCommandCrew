@@ -8,7 +8,7 @@ OCC.createCombat = function createCombat(config) {
     nextId: 1,
     player: {
       hull: config.player.maxHull, ammo: config.player.startingMissileAmmo, materials: config.materials.starting,
-      power: OCC.createPower(), utility: null, // utility: the Utility action being held, if any
+      shield: OCC.createShield(), utility: null, // utility: the Utility action being held, if any
     },
     enemy: OCC.createEnemy(config.enemy),
     missiles: [], // { id, owner, damage, systemShare, flightSeconds, age, lane, isSweetSpot }
@@ -32,7 +32,7 @@ function withOutcome(state, events) {
 }
 
 function hitPlayer(state, rawDamage, attackKind, config) {
-  const reduction = OCC.shieldReduction(state.player.power, attackKind, config.power);
+  const reduction = OCC.shieldReduction(state.player.shield, attackKind, config.shields);
   const damage = Math.round(rawDamage * (1 - reduction));
   const hull = Math.max(0, state.player.hull - damage);
   return { state: { ...state, player: { ...state.player, hull } }, damage, prevented: rawDamage - damage, hullAfter: hull };
@@ -100,7 +100,7 @@ function resolveDroneHullShots(state, droneEvents, config, events) {
       return;
     }
     if (event.owner === 'player') {
-      const damage = Math.round(config.weapons.interceptors.hullDamage * OCC.weaponMultiplier(next.player.power, config.power));
+      const damage = config.weapons.interceptors.hullDamage;
       const hit = hitEnemy(next, { hullDamage: damage, systemDamage: 0 }, config, events);
       events.push({ ...event, damage, hullAfter: hit.state.enemy.hull });
       next = hit.state;
@@ -146,9 +146,8 @@ OCC.spawnDrops = function spawnDrops(state, events, config) {
 function updateMaterials(state, dt, config, events) {
   const { utility } = state.player;
   const isCollecting = Boolean(utility) && utility.activeId === 'collect';
-  const pullMultiplier = OCC.utilityMultiplier(state.player.power, config.power);
   const pickupEvents = [];
-  const next = OCC.updatePickups(state, dt, { isCollecting, pullMultiplier }, config, pickupEvents);
+  const next = OCC.updatePickups(state, dt, { isCollecting }, config, pickupEvents);
   events.push(...pickupEvents);
   const collected = pickupEvents.filter((event) => event.type === 'materialsCollected').reduce((total, event) => total + event.value, 0);
   if (!isCollecting || collected === 0) return next;
@@ -161,7 +160,7 @@ OCC.updateCombat = function updateCombat(state, dt, config) {
   if (state.outcome) return { state, events: [] };
   const events = [];
   let next = { ...state, elapsed: state.elapsed + dt };
-  next = { ...next, player: { ...next.player, power: OCC.updatePowerFade(next.player.power, dt, config.power) } };
+  next = { ...next, player: { ...next.player, shield: OCC.decayShield(next.player.shield, dt, config.shields) } };
   next = OCC.updateUtility(next, dt, config, events);
   next = { ...next, upgrades: OCC.updateUpgradeTimer(next.upgrades, dt, config.upgrades, events) };
 
@@ -186,20 +185,20 @@ OCC.updateCombat = function updateCombat(state, dt, config) {
 
 // --- Player actions ------------------------------------------------------
 
-function fireDamage(state, baseDamage, isSweetSpot, config) {
+function fireDamage(baseDamage, isSweetSpot, config) {
   const sweet = isSweetSpot ? config.weapons.sweetSpotMultiplier : 1;
-  return Math.round(baseDamage * sweet * OCC.weaponMultiplier(state.player.power, config.power));
+  return Math.round(baseDamage * sweet);
 }
 
 const PLAYER_WEAPONS = {
   laser(state, isSweetSpot, config, events) {
-    const damage = fireDamage(state, config.weapons.laser.hullDamage, isSweetSpot, config);
+    const damage = fireDamage(config.weapons.laser.hullDamage, isSweetSpot, config);
     const hit = hitEnemy(state, { hullDamage: damage, systemDamage: 0 }, config, events);
     events.push({ type: 'playerFire', weaponId: 'laser', isSweetSpot, damage, hullDamage: hit.totalHullDamage, systemDamage: 0, hullAfter: hit.state.enemy.hull });
     return hit.state;
   },
   railgun(state, isSweetSpot, config, events) {
-    const damage = fireDamage(state, config.weapons.railgun.damage, isSweetSpot, config);
+    const damage = fireDamage(config.weapons.railgun.damage, isSweetSpot, config);
     const systemDamage = Math.round(damage * config.weapons.railgun.systemShare);
     const hit = hitEnemy(state, { hullDamage: damage - systemDamage, systemDamage }, config, events);
     events.push({ type: 'playerFire', weaponId: 'railgun', isSweetSpot, damage, hullDamage: hit.totalHullDamage, systemDamage, systemId: hit.systemId, hullAfter: hit.state.enemy.hull });
@@ -211,7 +210,7 @@ const PLAYER_WEAPONS = {
       return state;
     }
     const missileConfig = config.weapons.missile;
-    const damage = fireDamage(state, missileConfig.damage, isSweetSpot, config);
+    const damage = fireDamage(missileConfig.damage, isSweetSpot, config);
     const armed = { ...state, player: { ...state.player, ammo: state.player.ammo - 1 } };
     events.push({ type: 'missileLaunched', owner: 'player', count: 1, damage, isSweetSpot, ammoAfter: armed.player.ammo });
     return OCC.createMissile(armed, { owner: 'player', damage, systemShare: missileConfig.systemShare, flightSeconds: missileConfig.flightSeconds, isSweetSpot });
@@ -231,7 +230,13 @@ OCC.applyFire = function applyFire(state, weaponId, isSweetSpot, config) {
   return { state: withOutcome(OCC.spawnDrops(fired, events, config), events), events };
 };
 
-OCC.applyPower = function applyPower(state, systemId, lapsPassed, config) {
-  const { power, event } = OCC.applyPowerPick(state.player.power, systemId, lapsPassed, config.power);
-  return { state: { ...state, player: { ...state.player, power } }, events: [event] };
+// A full untouched lap of the COMMAND dial.
+OCC.applyIdleLap = function applyIdleLap(state, config) {
+  const shield = OCC.addShieldCharge(state.player.shield);
+  const event = {
+    type: 'shieldCharged', charge: shield.charge,
+    laserReduction: OCC.shieldReduction(shield, 'laser', config.shields),
+    missileReduction: OCC.shieldReduction(shield, 'missile', config.shields),
+  };
+  return { state: { ...state, player: { ...state.player, shield } }, events: [event] };
 };

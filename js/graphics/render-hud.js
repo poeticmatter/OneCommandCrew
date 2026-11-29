@@ -1,4 +1,4 @@
-// Draws the enemy panel (hull + systems), the player panel (hull, ammo, power) and message screens.
+// Draws the enemy panel (hull + systems), the player panel (hull, ammo, shield) and message screens.
 window.OCC = window.OCC || {};
 
 
@@ -50,26 +50,23 @@ function drawEnemyPanel(ctx, view) {
   if (enemyDrones > 0) OCC.drawText(ctx, `enemy drones ${enemyDrones}`, 44, OCC.WORLD.enemyDroneY, { size: 16, color: OCC.THEME.units.enemy, align: 'left', weight: 700 });
 }
 
-function drawPowerRow(ctx, view) {
+// Two thin bars: shield strength vs lasers (and drone fire) and vs missiles, against the never-reached maximum.
+function drawShieldRow(ctx, view) {
   const { combat, config, layout } = view;
-  const { power } = combat.player;
-  const chipWidth = 205;
-  OCC.POWER_SYSTEMS.forEach((systemId, index) => {
-    const x = 40 + index * (chipWidth + 12);
-    const isBoosted = power.boosted === systemId;
-    const level = power.levels[systemId];
-    ctx.fillStyle = isBoosted ? OCC.dimColor(OCC.THEME.powerSystems[systemId], 0.55) : OCC.THEME.palette.chip;
-    ctx.fillRect(x, layout.powerRowY - 22, chipWidth, 44);
-    ctx.strokeStyle = isBoosted ? OCC.THEME.powerSystems[systemId] : OCC.THEME.palette.borderDim;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(x, layout.powerRowY - 22, chipWidth, 44);
-    let detail = `Lv ${level}`;
-    if (systemId === 'shields') detail = `${Math.round(OCC.shieldReduction(power, 'laser', config.power) * 100)}% laser`;
-    if (systemId === 'weapons') detail = `×${OCC.weaponMultiplier(power, config.power).toFixed(1)} dmg`;
-    if (systemId === 'mechanics') detail = `×${OCC.utilityMultiplier(power, config.power).toFixed(1)} utility`;
-    const fadeMark = !isBoosted && level > 0 ? '↓' : '';
-    OCC.drawText(ctx, `${systemId.toUpperCase()} ${level}${fadeMark}`, x + chipWidth / 2, layout.powerRowY - 8, { size: 16, color: OCC.THEME.palette.text });
-    OCC.drawText(ctx, detail, x + chipWidth / 2, layout.powerRowY + 11, { size: 15, color: OCC.THEME.palette.textDim, weight: 600 });
+  const { shield } = combat.player;
+  const kinds = [{ kind: 'laser', label: 'vs LASER' }, { kind: 'missile', label: 'vs MISSILE' }];
+  const barWidth = 300;
+  OCC.drawText(ctx, 'SHIELD', 40, layout.shieldRowY - 26, { size: 16, color: OCC.THEME.shield.laser, align: 'left' });
+  kinds.forEach(({ kind, label }, index) => {
+    const x = 40 + index * (barWidth + 40);
+    const reduction = OCC.shieldReduction(shield, kind, config.shields);
+    const max = kind === 'missile' ? config.shields.maxMissileReduction : config.shields.maxLaserReduction;
+    const bar = { x, y: layout.shieldRowY - 10, width: barWidth, height: 26 };
+    OCC.drawBar(ctx, bar, reduction, { fill: OCC.THEME.shield[kind], border: OCC.THEME.palette.borderDim });
+    // Tick where the maximum sits, so the "never 100%" ceiling is visible.
+    ctx.fillStyle = OCC.THEME.palette.textDim;
+    ctx.fillRect(x + barWidth * max - 1, bar.y - 4, 3, bar.height + 8);
+    OCC.drawText(ctx, `${label} ${Math.round(reduction * 100)}%`, x + barWidth / 2, bar.y + bar.height / 2 + 1, { size: 15, color: OCC.THEME.palette.white });
   });
 }
 
@@ -81,7 +78,7 @@ function drawPlayerPanel(ctx, view) {
   OCC.drawBar(ctx, layout.playerHullBar, displayPlayerHull / config.player.maxHull, { fill: OCC.THEME.palette.playerHull });
   const hullBar = layout.playerHullBar;
   OCC.drawText(ctx, `HULL ${OCC.formatNumber(displayPlayerHull)}`, 360, hullBar.y + hullBar.height / 2 + 1, { size: 28, color: OCC.THEME.palette.white });
-  drawPowerRow(ctx, view);
+  drawShieldRow(ctx, view);
   const hintAlpha = 0.45 + Math.sin(time * 3) * 0.15;
   OCC.drawText(ctx, 'TAP ANYWHERE', 360, layout.tapHintY, { size: 20, color: `rgba(170,178,212,${hintAlpha})`, weight: 700 });
 }

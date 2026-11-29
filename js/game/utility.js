@@ -6,10 +6,6 @@ OCC.startUtility = function startUtility(state, utilityId) {
   return { state: { ...state, player: { ...state.player, utility } }, events: [{ type: 'utilityStart', utilityId }] };
 };
 
-function utilityMultiplier(state, config) {
-  return OCC.utilityMultiplier(state.player.power, config.power);
-}
-
 function updateRepair(state, dt, config) {
   const repairConfig = config.utility.repair;
   const { player } = state;
@@ -18,7 +14,7 @@ function updateRepair(state, dt, config) {
   const materialsWanted = repairConfig.materialsPerSecond * dt;
   const hasMaterials = player.materials >= materialsWanted;
   const materialsSpent = hasMaterials ? materialsWanted : 0;
-  const rate = repairConfig.hullPerSecond * ramp * utilityMultiplier(state, config) * (hasMaterials ? 1 : repairConfig.noMaterialsRateFraction);
+  const rate = repairConfig.hullPerSecond * ramp * (hasMaterials ? 1 : repairConfig.noMaterialsRateFraction);
   const hull = Math.min(config.player.maxHull, player.hull + rate * dt);
   const utility = { ...player.utility, repaired: player.utility.repaired + (hull - player.hull), materialsSpent: player.utility.materialsSpent + materialsSpent };
   return { ...state, player: { ...player, hull, materials: player.materials - materialsSpent, utility } };
@@ -28,7 +24,7 @@ function updateBuildAmmo(state, dt, config, events) {
   const buildConfig = config.utility.buildAmmo;
   const { player } = state;
   if (player.ammo >= config.player.maxMissileAmmo) return state;
-  const progressGain = (dt * utilityMultiplier(state, config)) / buildConfig.secondsPerMissile;
+  const progressGain = dt / buildConfig.secondsPerMissile;
   const materialsNeeded = progressGain * buildConfig.materialsPerMissile;
   if (player.materials < materialsNeeded) return state;
   let ammoProgress = player.utility.ammoProgress + progressGain;
@@ -60,7 +56,7 @@ OCC.updateUtility = function updateUtility(state, dt, config, events) {
 
 function fireDisruption(state, config, events) {
   const disruptionConfig = config.utility.disruption;
-  const chargeSeconds = state.player.utility.heldSeconds * utilityMultiplier(state, config);
+  const chargeSeconds = state.player.utility.heldSeconds;
   const duration = Math.min(disruptionConfig.maxDisableSeconds, chargeSeconds * disruptionConfig.disableSecondsPerChargeSecond);
   const targets = OCC.ENEMY_SYSTEMS.filter((systemId) => OCC.isSystemOnline(state.enemy.systems[systemId]));
   if (targets.length === 0 || duration <= 0) {

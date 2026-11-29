@@ -3,11 +3,10 @@ window.OCC = window.OCC || {};
 
 function weaponSubLabel(slot, view) {
   const { config, combat } = view;
-  const multiplier = OCC.weaponMultiplier(combat.player.power, config.power);
   const weapons = config.weapons;
-  if (slot.weaponId === 'laser') return OCC.formatNumber(weapons.laser.hullDamage * multiplier);
-  if (slot.weaponId === 'railgun') return OCC.formatNumber(weapons.railgun.damage * multiplier);
-  if (slot.weaponId === 'missile') return `${OCC.formatNumber(weapons.missile.damage * multiplier)} ×${combat.player.ammo}`;
+  if (slot.weaponId === 'laser') return OCC.formatNumber(weapons.laser.hullDamage);
+  if (slot.weaponId === 'railgun') return OCC.formatNumber(weapons.railgun.damage);
+  if (slot.weaponId === 'missile') return `${OCC.formatNumber(weapons.missile.damage)} ×${combat.player.ammo}`;
   const activeCount = combat.drones.filter((drone) => drone.owner === 'player').length;
   return `drones ${activeCount}/${weapons.interceptors.maxActive}`;
 }
@@ -35,7 +34,6 @@ OCC.slotLabel = function slotLabel(slot, view) {
 OCC.slotSubLabel = function slotSubLabel(slot, view) {
   if (slot.kind === 'fire') return weaponSubLabel(slot, view);
   if (slot.kind === 'hold') return utilitySubLabel(slot, view);
-  if (slot.kind === 'power') return `Lv ${view.combat.player.power.levels[slot.systemId]}`;
   if (slot.kind === 'upgrade') return view.combat.upgrades.ready > 0 ? 'take' : 'locked';
   if (slot.kind === 'enter' && slot.target === OCC.UPGRADES_WHEEL) return upgradesStatus(view.combat.upgrades);
   return '';
@@ -51,7 +49,7 @@ function holdReadout(utility, view) {
     return { big: `×${combat.player.ammo}`, small, progress: utility.ammoProgress };
   }
   if (utility.activeId === 'collect') return { big: `+${utility.collected}`, small: 'tractor beam' };
-  const charge = utility.heldSeconds * OCC.utilityMultiplier(combat.player.power, config.power);
+  const charge = utility.heldSeconds;
   const disruptionConfig = config.utility.disruption;
   const duration = Math.min(disruptionConfig.maxDisableSeconds, charge * disruptionConfig.disableSecondsPerChargeSecond);
   return { big: `${duration.toFixed(1)}s`, small: 'release to fire', progress: duration / disruptionConfig.maxDisableSeconds };
@@ -62,9 +60,11 @@ OCC.centerReadout = function centerReadout(wheel, view) {
   const style = OCC.wheelStyle(wheel.id);
   const { utility } = view.combat.player;
   if (view.nav.isHolding && utility) return { ...holdReadout(utility, view), isLive: true };
-  if (wheel.id === OCC.POWER_WHEEL) {
-    const pending = Math.min(view.config.power.maxLevel, view.config.power.baseLevelsPerPick + view.nav.lapsPassed);
-    return { big: `+${pending}`, small: style.hint };
+  if (wheel.chargesShieldOnIdleLap) {
+    const reduction = OCC.shieldReduction(view.combat.player.shield, 'laser', view.config.shields);
+    // The ring fills while an untouched lap is under way; a tap empties it.
+    const progress = view.nav.isIdleLapArmed ? view.nav.position : 0;
+    return { big: `${Math.round(reduction * 100)}%`, small: style.hint, bigSize: 44, progress };
   }
   if (wheel.id === OCC.UPGRADES_WHEEL) {
     const { upgrades } = view.combat;

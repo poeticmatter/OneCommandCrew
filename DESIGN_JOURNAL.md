@@ -519,3 +519,47 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** UPGRADES slot on COMMAND shows "READY ×N" or the countdown. Inside: blue slow-motion tint, lap mark, center shows ready state / countdown and "lap = sooner"; locked offers are dimmed. Pops for UPGRADE READY, -5s per sweep, LOCKED, and the taken upgrade's text; chimes for ready and taken. Run log adds an Upgrades section (picks earned/taken/unused, sweeps and seconds cut, locked taps, list taken) and the average Upgrades visit time.
 - **By:** CLAUDE
 - **Notes:**
+
+### 2026-11-29 18:56 — [DESIGN] — Power wheel removed; shields charge from idling
+- **Decision:** Starlight doesn't like the Power module, and wants something to happen if nothing is clicked. The Power wheel is removed. COMMAND has 3 items (Weapons · Utility · Upgrades) and takes over the lap mechanism: leave the dial alone for a full lap and the shield powers up. Shields never stop all damage and have diminishing returns (the first lap is worth more than the second, and so on).
+- **By:** HUMAN
+- **Notes:** Supersedes the Power wheel (Shields · Weapons · Mechanics), its lap boosts, fade, and the "positive interactions" boosts that lived there.
+
+### 2026-11-29 18:56 — [DESIGN] — Weapons and Mechanics power boosts removed
+- **Decision:** The damage boost and the Utility boost go away with the Power wheel. Upgrades that touched Power were removed or reworked.
+- **By:** HUMAN-CHOSE
+- **Options considered:** **remove both (chosen)** / move them into Upgrades
+- **Notes:**
+
+### 2026-11-29 18:56 — [DESIGN] — An idle lap = a full untouched lap past the mark
+- **Decision:** The COMMAND dial has to complete a full lap mark-to-mark with no tap. Any tap resets it, so the first mark pass after a tap only starts the lap.
+- **By:** HUMAN-CHOSE
+- **Options considered:** **full lap past the mark (chosen)** / any untouched 360° from wherever the dial is
+- **Notes:**
+
+### 2026-11-29 18:56 — [DESIGN] — Shields decay slowly
+- **Decision:** Built-up shield drains over time, so you must idle now and then.
+- **By:** HUMAN-CHOSE
+- **Options considered:** **decays slowly (chosen)** / worn down by hits / drops when you act / stays all run
+- **Notes:**
+
+### 2026-11-29 18:56 — [DESIGN] — Shields stay strong vs lasers, weak vs missiles
+- **Decision:** Shields still block lasers and drone fire much more than missiles; interceptors remain the answer to missiles.
+- **By:** HUMAN-CHOSE
+- **Options considered:** **keep the split (chosen)** / same % for everything
+- **Notes:**
+
+### 2026-11-29 18:56 — [DESIGN] — Shield numbers and upgrade rework (FOR REVIEW)
+- **Decision:**
+  - Each charge closes 40% of the gap to the maximum: 1 lap = 34% vs lasers, 2 = 54%, 3 = 66%, 4 = 74%… never reaching the 85% max. Missiles: same curve to a 35% max.
+  - No base shield: 0 charges = 0%. The run starts with the dial on the mark, so the first lap counts.
+  - Decay: one charge every 6 s, continuously.
+  - Only the COMMAND dial charges shields (laps inside sub-wheels don't).
+  - Upgrades: "SHIELDS +8%" → "SHIELD LAPS +25%" (+0.1 step, max 0.8); "POWER CAP +3" → "SHIELD LASTS +33%" (slower decay); "MSL SHIELD +10%" now raises the missile max (up to 70%); the POWER dial speed offer is gone.
+- **By:** CLAUDE
+- **Notes:**
+
+### 2026-11-29 18:56 — [DEV] — Shield presentation
+- **Decision:** COMMAND center shows current shield % and a ring that fills while an untouched lap is under way (empties on tap); lap mark on COMMAND. Idle lap = chime rising with charge, teal flash, "SHIELD 54%" pop. The power chips are replaced by two shield bars (vs laser, vs missile) with a tick at the never-reached max. Run log: Shields section (idle laps, per minute, peak %, average shield when laser/drone fire hit, unshielded hits). Smoke bot now alternates tapping and idling.
+- **By:** CLAUDE
+- **Notes:**

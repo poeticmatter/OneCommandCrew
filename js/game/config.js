@@ -7,7 +7,7 @@ OCC.CONFIG = {
   wheel: {
     // Seconds for the dial to make one full lap, per wheel. Lower = faster.
     // Equal lap time = equal angular speed on every wheel. Upgrades will change these (one-way).
-    secondsPerLapByWheel: { main: 3.6, weapons: 3.6, power: 3.6, utility: 3.6, upgrades: 3.6 },
+    secondsPerLapByWheel: { main: 3.6, weapons: 3.6, utility: 3.6, upgrades: 3.6 },
     // Dial holds still this long after a selection so the choice reads before it moves on.
     selectHoldSeconds: 0.2,
   },
@@ -28,20 +28,15 @@ OCC.CONFIG = {
     interceptors: { deployCount: 1, maxActive: 4, fireIntervalSeconds: 1.0, hullDamage: 2500 },
   },
 
-  power: {
-    maxLevel: 10,
-    // Levels gained on selection = 1 + laps the dial passed the mark since you entered Power.
-    baseLevelsPerPick: 1,
-    // A system that loses the boost drains one level every this many seconds.
-    fadeSecondsPerLevel: 1.5,
-    shieldLaserReductionBase: 0.3,
-    shieldLaserReductionPerLevel: 0.06,
-    shieldMissileReductionBase: 0.1,
-    shieldMissileReductionPerLevel: 0.02,
-    maxShieldReduction: 0.9,
-    weaponDamagePerLevel: 0.1,
-    // Mechanics boosts every Utility action (repair rate, build speed, tractor speed, disruption charge).
-    utilityBoostPerLevel: 0.1,
+  // Shields charge while you leave the COMMAND dial alone (see game/shields.js).
+  shields: {
+    // Strength approaches these maxima but never reaches them.
+    maxLaserReduction: 0.85,
+    maxMissileReduction: 0.35,
+    // Each charge closes this fraction of the remaining gap: 1st lap 40% of max, 2nd 64%, 3rd 78%...
+    stepFraction: 0.4,
+    // One charge drains away every this many seconds.
+    decaySecondsPerCharge: 6,
   },
 
   // Utility wheel: hold to use. The dial freezes on the slot while held; release returns to COMMAND.
