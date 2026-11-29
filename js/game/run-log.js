@@ -55,7 +55,7 @@ const ENTRY_FORMATTERS = {
   systemDestroyed: (entry) => `ENEMY ${entry.systemId.toUpperCase()} SYSTEM OFFLINE`,
   systemRebooted: (entry) => `enemy ${entry.systemId} system rebooted`,
   exposedSwap: (entry) => `enemy exposes ${entry.systemId}`,
-  shieldCharged: (entry) => `SHIELD charged by idle lap: charge ${entry.charge.toFixed(2)} → ${Math.round(entry.laserReduction * 100)}% vs lasers, ${Math.round(entry.missileReduction * 100)}% vs missiles`,
+  shieldCharged: (entry) => `SHIELD charged by idle section: charge ${entry.charge.toFixed(2)} → ${Math.round(entry.laserReduction * 100)}% vs lasers, ${Math.round(entry.missileReduction * 100)}% vs missiles`,
   utilityStart: (entry) => `HOLD ${entry.utilityId.toUpperCase()}`,
   utilityEnd: (entry) => {
     const results = {
@@ -175,7 +175,7 @@ function summarizeUpgrades(entries, combat) {
   ];
 }
 
-// Shields come from untouched COMMAND laps; this shows how often you idled and how strong it was when hit.
+// Shields come from untouched COMMAND sections; this shows how often you idled and how strong it was when hit.
 function summarizeShields(entries, durationSeconds) {
   const charges = of(entries, isType('shieldCharged'));
   const laserHits = of(entries, (entry) => entry.type === 'enemyLaserHit' || (entry.type === 'droneShot' && entry.owner === 'enemy' && entry.targetKind === 'hull'));
@@ -183,7 +183,7 @@ function summarizeShields(entries, durationSeconds) {
   const averageAtHit = laserHits.length ? sum(laserHits, (entry) => entry.prevented / entry.rawDamage) / laserHits.length : 0;
   const unshielded = of(laserHits, (entry) => entry.prevented === 0).length;
   return [
-    row('Idle laps (charges):', `${charges.length}  (${(charges.length / Math.max(1, durationSeconds / 60)).toFixed(1)} per minute)`),
+    row('Idle sections (charges):', `${charges.length}  (${(charges.length / Math.max(1, durationSeconds / 60)).toFixed(1)} per minute)`),
     row('Peak shield vs lasers:', `${Math.round(peak * 100)}%`),
     row('Avg shield when laser hit:', `${Math.round(averageAtHit * 100)}%  (laser/drone hits with no shield: ${unshielded} of ${laserHits.length})`),
   ];

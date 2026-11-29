@@ -230,8 +230,8 @@ OCC.applyFire = function applyFire(state, weaponId, isSweetSpot, config) {
   return { state: withOutcome(OCC.spawnDrops(fired, events, config), events), events };
 };
 
-// A full untouched lap of the COMMAND dial.
-OCC.applyIdleLap = function applyIdleLap(state, config) {
+// A full untouched section of the COMMAND dial.
+OCC.applyIdleSection = function applyIdleSection(state, config) {
   const shield = OCC.addShieldCharge(state.player.shield);
   const event = {
     type: 'shieldCharged', charge: shield.charge,

@@ -34,7 +34,7 @@ view.screen             'title' | 'playing' | 'over'
 view.time               seconds since load (real time; use it for pulses and bobbing)
 view.config             effective run config (base + upgrades): damage numbers, timings, canvas size
 view.wheels[wheelId]    { id, slots[], lapSeconds, hasSweetSpots?, hasLapMark?, isSlowMotion? }
-view.nav                { wheelId, position 0..1, lapsPassed, isHolding, isIdleLapArmed }
+view.nav                { wheelId, position 0..1, lapsPassed, isHolding, isIdleSectionArmed }
 view.combat             full game state (see js/game/combat.js createCombat)
   .player               { hull, ammo, materials, shield{charge}, utility }
   .enemy                { hull, exposedId, systems{laser,missile,interceptor}{hp, chargeTimer, offlineTimer, disruptedTimer} }

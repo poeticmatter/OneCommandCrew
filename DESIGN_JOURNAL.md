@@ -563,3 +563,25 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** COMMAND center shows current shield % and a ring that fills while an untouched lap is under way (empties on tap); lap mark on COMMAND. Idle lap = chime rising with charge, teal flash, "SHIELD 54%" pop. The power chips are replaced by two shield bars (vs laser, vs missile) with a tick at the never-reached max. Run log: Shields section (idle laps, per minute, peak %, average shield when laser/drone fire hit, unshielded hits). Smoke bot now alternates tapping and idling.
 - **By:** CLAUDE
 - **Notes:**
+
+### 2026-11-29 19:28 — [DESIGN] — Shield ticks per COMMAND section, not per lap
+- **Decision:** The shield ticks up between any two sections on COMMAND, not only on a full lap.
+- **By:** HUMAN
+- **Notes:** Supersedes "one charge per untouched lap".
+
+### 2026-11-29 19:28 — [DESIGN] — Each section gives a full step
+- **Decision:** Each untouched section gives what a whole lap gave before (shields build 3× faster).
+- **By:** HUMAN-CHOSE
+- **Options considered:** 1/3 of a lap's worth (same rate over time) / **full step per section (chosen)**
+- **Notes:**
+
+### 2026-11-29 19:28 — [DESIGN] — A section must be crossed whole
+- **Decision:** After a tap, the first section boundary only arms it; the dial must cross a whole section untouched to tick.
+- **By:** HUMAN-CHOSE
+- **Options considered:** **needs a full section (chosen)** / any boundary counts
+- **Notes:**
+
+### 2026-11-29 19:28 — [DEV] — Section-tick presentation (FOR REVIEW)
+- **Decision:** The lap mark is removed from COMMAND (it no longer means anything there). The center ring now fills across the current section. Hint text "wait = shield". Upgrade text renamed to "SHIELD STEP +25%".
+- **By:** CLAUDE
+- **Notes:** With 1.2 s per section, three idle sections (3.6 s) reach 78% vs lasers, against a 6 s decay per charge — likely much stronger than before; the decay time and step fraction are the first numbers to tune.

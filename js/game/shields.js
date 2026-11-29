@@ -1,4 +1,4 @@
-// Shields: built by idling. Each untouched lap of the COMMAND dial adds one charge; charge decays over time.
+// Shields: built by idling. Each untouched section of the COMMAND dial adds one charge; charge decays over time.
 // Strength has diminishing returns and never reaches 100%: each charge closes stepFraction of the gap to the max.
 window.OCC = window.OCC || {};
 

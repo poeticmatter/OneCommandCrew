@@ -32,7 +32,7 @@ OCC.THEME = {
 
   // Keyed by wheel id. title shows in the wheel center; hint under it.
   wheels: {
-    main: { title: 'COMMAND', color: '#7cf2c8', hint: 'idle lap = shield' },
+    main: { title: 'COMMAND', color: '#7cf2c8', hint: 'wait = shield' },
     weapons: { title: 'WEAPONS', color: '#ff4d6d', hint: 'tap at the end' },
     utility: { title: 'UTILITY', color: '#3fd0ff', hint: 'hold' },
     upgrades: { title: 'UPGRADES', color: '#c9a2ff', hint: 'time slowed' },

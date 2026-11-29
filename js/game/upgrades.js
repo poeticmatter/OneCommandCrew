@@ -37,7 +37,7 @@ const UPGRADE_POOL = [
   { id: 'missileDamage', category: 'stat', text: 'MISSILES +25%', apply: scale('weapons.missile.damage', 1.25) },
   { id: 'droneDamage', category: 'stat', text: 'DRONE DMG +30%', apply: scale('weapons.interceptors.hullDamage', 1.3) },
   { id: 'repairRate', category: 'stat', text: 'REPAIR +30%', apply: scale('utility.repair.hullPerSecond', 1.3) },
-  { id: 'shieldStep', category: 'stat', text: 'SHIELD LAPS +25%', apply: add('shields.stepFraction', 0.1, { max: 0.8 }) },
+  { id: 'shieldStep', category: 'stat', text: 'SHIELD STEP +25%', apply: add('shields.stepFraction', 0.1, { max: 0.8 }) },
 
   { id: 'sweetSpot', category: 'effect', text: 'PERFECT ZONE +5%', apply: add('weapons.sweetSpotFraction', 0.05, { max: 0.4 }) },
   { id: 'droneCap', category: 'effect', text: 'DRONE CAP +1', apply: add('weapons.interceptors.maxActive', 1) },

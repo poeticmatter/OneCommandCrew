@@ -109,7 +109,7 @@ window.OCC = window.OCC || {};
   }
 
   function onDialEvents(events) {
-    if (events.includes('idleLap')) applyCombatResult(OCC.applyIdleLap(game.combat, game.config));
+    if (events.includes('idleSection')) applyCombatResult(OCC.applyIdleSection(game.combat, game.config));
     if (events.includes('lap') && game.nav.wheelId === OCC.UPGRADES_WHEEL) {
       applyCombatResult(OCC.applyUpgradeSweep(game.combat, game.config.upgrades));
     }

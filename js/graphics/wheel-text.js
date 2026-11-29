@@ -60,10 +60,11 @@ OCC.centerReadout = function centerReadout(wheel, view) {
   const style = OCC.wheelStyle(wheel.id);
   const { utility } = view.combat.player;
   if (view.nav.isHolding && utility) return { ...holdReadout(utility, view), isLive: true };
-  if (wheel.chargesShieldOnIdleLap) {
+  if (wheel.chargesShieldOnIdleSection) {
     const reduction = OCC.shieldReduction(view.combat.player.shield, 'laser', view.config.shields);
-    // The ring fills while an untouched lap is under way; a tap empties it.
-    const progress = view.nav.isIdleLapArmed ? view.nav.position : 0;
+    // The ring fills while an untouched section is under way; a tap empties it.
+    const slotCount = wheel.slots.length;
+    const progress = view.nav.isIdleSectionArmed ? OCC.positionInSlot(view.nav.position, slotCount) : 0;
     return { big: `${Math.round(reduction * 100)}%`, small: style.hint, bigSize: 44, progress };
   }
   if (wheel.id === OCC.UPGRADES_WHEEL) {

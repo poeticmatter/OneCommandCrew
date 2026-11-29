@@ -37,18 +37,19 @@ test('tapping in the last 5% of a weapon slot is a sweet spot; earlier is not', 
   assert.ok(!OCC.selectSlot(atPosition(nav, 0.2), wheels, config).action.isSweetSpot);
 });
 
-test('an untouched full lap of COMMAND is an idle lap', () => {
-  const nav = { ...OCC.createNav(), position: 0.95 };
-  const result = OCC.updateNav(nav, wheels, wheels[OCC.MAIN_WHEEL].lapSeconds * 0.1);
-  assert.ok(result.events.includes('idleLap'));
+test('an untouched full section of COMMAND is an idle section', () => {
+  const nav = { ...OCC.createNav(), position: 0.3 };
+  const result = OCC.updateNav(nav, wheels, wheels[OCC.MAIN_WHEEL].lapSeconds * 0.05);
+  assert.ok(result.events.includes('idleSection'));
 });
 
-test('after a tap, the next pass of the mark only starts the idle lap', () => {
+test('after a tap, the next section boundary only starts the idle section', () => {
   const tapped = OCC.selectSlot({ ...OCC.createNav(), position: 0.1 }, wheels, config).nav; // enter WEAPONS
   const back = OCC.selectSlot(tapped, wheels, config).nav; // fire lasers, back on COMMAND
-  const result = OCC.updateNav({ ...back, position: 0.99, holdTimer: 0 }, wheels, 0.1);
-  assert.ok(!result.events.includes('idleLap'));
-  assert.ok(result.nav.isIdleLapArmed);
+  const result = OCC.updateNav({ ...back, position: 0.32, holdTimer: 0 }, wheels, 0.1);
+  assert.ok(result.events.includes('step'));
+  assert.ok(!result.events.includes('idleSection'));
+  assert.ok(result.nav.isIdleSectionArmed);
 });
 
 test('each shield charge adds less than the one before', () => {

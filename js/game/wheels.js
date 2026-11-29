@@ -16,12 +16,12 @@ function lapSecondsFor(config, wheelId) {
 OCC.buildWheels = function buildWheels(config) {
   const wheel = (id, slots, rules = {}) => ({ id, lapSeconds: lapSecondsFor(config, id), slots, ...rules });
   return {
-    // A full untouched lap past the mark charges shields (see updateNav 'idleLap').
+    // Every full section the dial crosses untouched charges shields (see updateNav 'idleSection').
     [OCC.MAIN_WHEEL]: wheel(OCC.MAIN_WHEEL, [
       { id: 'weapons', kind: 'enter', target: OCC.WEAPONS_WHEEL },
       { id: 'utility', kind: 'enter', target: OCC.UTILITY_WHEEL },
       { id: 'upgrades', kind: 'enter', target: OCC.UPGRADES_WHEEL },
-    ], { hasLapMark: true, chargesShieldOnIdleLap: true }),
+    ], { chargesShieldOnIdleSection: true }),
     [OCC.WEAPONS_WHEEL]: wheel(OCC.WEAPONS_WHEEL, [
       { id: 'laser', kind: 'fire', weaponId: 'laser' },
       { id: 'railgun', kind: 'fire', weaponId: 'railgun' },
@@ -47,9 +47,9 @@ OCC.buildWheels = function buildWheels(config) {
 // position: 0..1 around the current wheel, starting at the top (the lap mark).
 OCC.createNav = function createNav() {
   // isHolding: a Utility slot is being held; the dial is frozen until release.
-  // isIdleLapArmed: the COMMAND dial has passed the mark since the last tap, so the next pass completes an untouched lap.
-  // The run starts with the dial on the mark, so the first lap already counts.
-  return { wheelId: OCC.MAIN_WHEEL, position: 0, mainPosition: 0, lapsPassed: 0, holdTimer: 0, isHolding: false, isIdleLapArmed: true };
+  // isIdleSectionArmed: the COMMAND dial has crossed a section boundary since the last tap, so the next boundary
+  // completes an untouched section. The run starts with the dial on a boundary, so the first section already counts.
+  return { wheelId: OCC.MAIN_WHEEL, position: 0, mainPosition: 0, lapsPassed: 0, holdTimer: 0, isHolding: false, isIdleSectionArmed: true };
 };
 
 OCC.slotIndexAt = function slotIndexAt(position, slotCount) {
@@ -69,7 +69,7 @@ OCC.currentSlot = function currentSlot(nav, wheels) {
 };
 
 // Advances the dial. Events: 'step' when it crosses into a new slot, 'lap' when it passes the mark,
-// 'idleLap' when a lap-charging wheel completes a full lap with no tap.
+// 'idleSection' when a shield-charging wheel completes a full section with no tap.
 OCC.updateNav = function updateNav(nav, wheels, dt) {
   if (nav.isHolding) return { nav, events: [] };
   if (nav.holdTimer > 0) {
@@ -82,11 +82,13 @@ OCC.updateNav = function updateNav(nav, wheels, dt) {
   const next = { ...nav, position: advanced % 1, lapsPassed: nav.lapsPassed + (hasLapped ? 1 : 0) };
   const events = [];
   if (hasLapped) events.push('lap');
-  if (hasLapped && wheel.chargesShieldOnIdleLap) {
-    if (nav.isIdleLapArmed) events.push('idleLap');
-    next.isIdleLapArmed = true;
+
+  const hasCrossedBoundary = OCC.currentSlotIndex(next, wheels) !== previousSlot;
+  if (hasCrossedBoundary) events.push('step');
+  if (hasCrossedBoundary && wheel.chargesShieldOnIdleSection) {
+    if (nav.isIdleSectionArmed) events.push('idleSection');
+    next.isIdleSectionArmed = true;
   }
-  if (OCC.currentSlotIndex(next, wheels) !== previousSlot) events.push('step');
   return { nav: next, events };
 };
 
@@ -96,8 +98,8 @@ function returnToMain(nav, holdSeconds) {
 
 // Tap. Returns { nav, action }: action is the chosen slot plus how it was chosen.
 OCC.selectSlot = function selectSlot(tappedNav, wheels, config) {
-  // Any tap breaks the current idle lap.
-  const nav = { ...tappedNav, isIdleLapArmed: false };
+  // Any tap breaks the current idle section.
+  const nav = { ...tappedNav, isIdleSectionArmed: false };
   const wheel = wheels[nav.wheelId];
   const slot = OCC.currentSlot(nav, wheels);
   const holdSeconds = config.wheel.selectHoldSeconds;

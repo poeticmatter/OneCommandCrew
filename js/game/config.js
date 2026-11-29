@@ -33,7 +33,7 @@ OCC.CONFIG = {
     // Strength approaches these maxima but never reaches them.
     maxLaserReduction: 0.85,
     maxMissileReduction: 0.35,
-    // Each charge closes this fraction of the remaining gap: 1st lap 40% of max, 2nd 64%, 3rd 78%...
+    // Each charge (one untouched COMMAND section) closes this fraction of the remaining gap: 1st 40% of max, 2nd 64%, 3rd 78%...
     stepFraction: 0.4,
     // One charge drains away every this many seconds.
     decaySecondsPerCharge: 6,
