@@ -52,10 +52,10 @@ function holdReadout(hold, view) {
   const { config, combat } = view;
   if (hold.holdKind === 'deploy') {
     const count = OCC.deployCountFor(combat, hold.id, hold.heldSeconds, config);
-    const loaded = 1 + Math.floor(hold.heldSeconds / config.deploy.secondsPerExtra);
+    const { loaded, progressToNext } = OCC.deployLoadFor(hold.heldSeconds, config);
     const isCapped = count < loaded || count >= config.deploy.maxPerDeploy;
-    const loadProgress = (hold.heldSeconds % config.deploy.secondsPerExtra) / config.deploy.secondsPerExtra;
-    return { big: `×${count}`, small: count === 0 ? 'nothing to launch' : 'release to launch', progress: isCapped ? 1 : loadProgress };
+    const loadProgress = progressToNext;
+    return { big: `×${count}`, small: hold.isReleaseQueued ? 'launching…' : (count === 0 ? 'loading…' : 'release to launch'), progress: isCapped ? 1 : loadProgress };
   }
   if (hold.id === 'repair') return { big: `+${OCC.formatNumber(hold.repaired)}`, small: 'repairing' };
   if (hold.id === 'buildAmmo') {

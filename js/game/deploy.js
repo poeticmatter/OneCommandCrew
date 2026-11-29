@@ -1,10 +1,17 @@
 // Deploy: hold to load more, release to launch. Each item (missile, interceptor, disruptor) costs 1 ammo.
 window.OCC = window.OCC || {};
 
+// Items loaded by holding this long (before ammo/slot limits), and progress (0..1) toward the next one.
+OCC.deployLoadFor = function deployLoadFor(heldSeconds, config) {
+  const { secondsPerItem, maxPerDeploy } = config.deploy;
+  const loaded = Math.min(maxPerDeploy, Math.floor(heldSeconds / secondsPerItem));
+  return { loaded, progressToNext: loaded >= maxPerDeploy ? 1 : (heldSeconds % secondsPerItem) / secondsPerItem };
+};
+
 // How many items a hold of this length launches, limited by ammo and (for interceptors) free drone slots.
 OCC.deployCountFor = function deployCountFor(state, itemId, heldSeconds, config) {
   const deployConfig = config.deploy;
-  const loaded = Math.min(deployConfig.maxPerDeploy, 1 + Math.floor(heldSeconds / deployConfig.secondsPerExtra));
+  const { loaded } = OCC.deployLoadFor(heldSeconds, config);
   let limit = state.player.ammo;
   if (itemId === 'interceptors') {
     const active = state.drones.filter((drone) => drone.owner === 'player').length;

@@ -105,6 +105,11 @@ window.OCC = window.OCC || {};
 
   function onRelease() {
     if (game.screen !== 'playing' || !game.nav.isHolding) return;
+    const queued = OCC.queueEarlyRelease(game.combat, game.config);
+    if (queued) {
+      game.combat = queued;
+      return;
+    }
     releaseHold();
   }
 
@@ -112,6 +117,10 @@ window.OCC = window.OCC || {};
   // The real release that follows finds no hold and does nothing.
   function autoReleaseIfStuck() {
     if (!game.nav.isHolding) return;
+    if (OCC.isQueuedReleaseReady(game.combat, game.config)) {
+      releaseHold();
+      return;
+    }
     const reason = OCC.holdStopReason(game.combat, game.config);
     if (!reason) return;
     applyCombatResult({ state: game.combat, events: [{ type: 'autoRelease', id: game.combat.player.hold.id, reason }] });

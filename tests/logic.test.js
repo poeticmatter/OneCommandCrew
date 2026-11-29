@@ -181,10 +181,10 @@ test('more energy raises the railgun system-hit chance', () => {
 
 test('holding Deploy longer launches more, each costing one ammo', () => {
   const combat = withPlayer({ ammo: 10 });
-  const short = OCC.deployCountFor(combat, 'missile', 0.1, config);
-  const long = OCC.deployCountFor(combat, 'missile', 1.6, config);
+  const short = OCC.deployCountFor(combat, 'missile', 0.6, config);
+  const long = OCC.deployCountFor(combat, 'missile', 2.1, config);
   assert.ok(long > short);
-  const after = OCC.launchDeploy(combat, 'missile', 1.6, config, []);
+  const after = OCC.launchDeploy(combat, 'missile', 2.1, config, []);
   assert.strictEqual(after.player.ammo, 10 - long);
   assert.strictEqual(after.missiles.length, long);
 });
@@ -238,9 +238,27 @@ function deploying(itemId, heldSeconds, overrides = {}) {
 test('a Deploy hold releases itself once nothing more can be loaded', () => {
   assert.strictEqual(OCC.holdStopReason(deploying('missile', 0, { ammo: 0 }), config), 'no ammo');
   assert.strictEqual(OCC.holdStopReason(deploying('missile', 0, { ammo: 5 }), config), null);
-  assert.strictEqual(OCC.holdStopReason(deploying('missile', 1.1, { ammo: 3 }), config), 'out of ammo');
-  assert.strictEqual(OCC.holdStopReason(deploying('interceptors', 0.6, { ammo: 9 }), config), 'drones full');
+  assert.strictEqual(OCC.holdStopReason(deploying('missile', 1.6, { ammo: 3 }), config), 'out of ammo');
+  assert.strictEqual(OCC.holdStopReason(deploying('interceptors', 1.1, { ammo: 9 }), config), 'drones full');
   assert.strictEqual(OCC.holdStopReason(deploying('missile', 10, { ammo: 20 }), config), 'max loaded');
+});
+
+test('even the first Deploy item takes time to load', () => {
+  assert.strictEqual(OCC.deployCountFor(withPlayer({ ammo: 5 }), 'missile', 0.1, config), 0);
+  assert.strictEqual(OCC.deployCountFor(withPlayer({ ammo: 5 }), 'missile', config.deploy.secondsPerItem, config), 1);
+});
+
+test('letting go before the first item loads keeps the hold until it launches', () => {
+  const early = deploying('missile', 0.1, { ammo: 5 });
+  const queued = OCC.queueEarlyRelease(early, config);
+  assert.ok(queued.player.hold.isReleaseQueued);
+  assert.ok(!OCC.isQueuedReleaseReady(queued, config));
+  const loaded = { ...queued, player: { ...queued.player, hold: { ...queued.player.hold, heldSeconds: config.deploy.secondsPerItem } } };
+  assert.ok(OCC.isQueuedReleaseReady(loaded, config));
+});
+
+test('an early release with no ammo is not queued', () => {
+  assert.strictEqual(OCC.queueEarlyRelease(deploying('missile', 0.1, { ammo: 0 }), config), null);
 });
 
 test('repairing at full hull spends no materials', () => {

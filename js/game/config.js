@@ -44,9 +44,10 @@ OCC.CONFIG = {
     },
   },
 
-  // Deploy: hold to load more, release to launch. Each item costs 1 ammo.
+  // Deploy: hold to load, release to launch. Every item (the first too) takes secondsPerItem to load; each costs 1 ammo.
+  // Letting go before the first item is loaded keeps the hold going until it is (if there's anything to launch).
   deploy: {
-    secondsPerExtra: 0.5,
+    secondsPerItem: 0.5,
     maxPerDeploy: 6,
     missile: { damage: 50000, systemShare: 0.5, flightSeconds: 1.6 },
     // A drone that shoots down a missile is destroyed in the blast with blastDeathChance.

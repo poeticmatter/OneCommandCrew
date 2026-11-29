@@ -747,3 +747,13 @@ Exact times for these were not recorded; they happened before the build started 
 - **By:** HUMAN-CHOSE
 - **Options considered:** **ammo full / hull full / drone slots full / deploy max reached (all chosen)**
 - **Notes:** Deploy releases (and launches) the moment the last possible item is loaded. A Deploy hold with 0 ammo releases immediately ("NO AMMO"). The reason pops in the wheel center and is logged (CLAUDE presentation).
+
+### 2026-11-29 22:49 — [DESIGN] — First Deploy item takes time too; early release is held
+- **Decision:** The first Deploy item takes time to load like the rest. To prevent unwanted early release, a click holds until the first item is released, if there is ammo to deploy.
+- **By:** HUMAN
+- **Notes:** Starlight correctly suspected the first item launched instantly (it did: 1 + one per 0.5 s).
+
+### 2026-11-29 22:49 — [DEV] — Deploy loading details (FOR REVIEW)
+- **Decision:** Every item takes 0.5 s (config renamed secondsPerExtra → secondsPerItem), so the max of 6 now takes 3 s. Letting go early is queued only when something can launch (ammo and, for interceptors, a free slot); otherwise it releases at once with the auto-release reason. While queued, the wheel center says "launching…"; before the first item it says "loading…". LOAD FASTER now speeds every item, including the first.
+- **By:** CLAUDE
+- **Notes:** Touched js/graphics/wheel-text.js minimally (the load readout now calls OCC.deployLoadFor instead of duplicating the math) — may need merging with the parallel graphics work.

@@ -3,7 +3,8 @@ window.OCC = window.OCC || {};
 
 OCC.startHold = function startHold(state, slot) {
   const id = slot.holdKind === 'deploy' ? slot.itemId : slot.utilityId;
-  const hold = { holdKind: slot.holdKind, id, heldSeconds: 0, ammoProgress: 0, repaired: 0, materialsSpent: 0, ammoBuilt: 0, collected: 0 };
+  // isReleaseQueued: the button was let go before the first Deploy item finished loading; release once it has.
+  const hold = { holdKind: slot.holdKind, id, heldSeconds: 0, ammoProgress: 0, repaired: 0, materialsSpent: 0, ammoBuilt: 0, collected: 0, isReleaseQueued: false };
   return { state: { ...state, player: { ...state.player, hold } }, events: [{ type: 'holdStart', holdKind: slot.holdKind, id }] };
 };
 
@@ -62,4 +63,20 @@ OCC.holdStopReason = function holdStopReason(state, config) {
   const { hold } = state.player;
   if (!hold) return null;
   return hold.holdKind === 'deploy' ? deployStopReason(state, hold, config) : salvageStopReason(state, hold, config);
+};
+
+// Letting go of a Deploy hold before its first item has loaded queues the release instead,
+// as long as there is something to launch. Returns the new state, or null if it should release now.
+OCC.queueEarlyRelease = function queueEarlyRelease(state, config) {
+  const { hold } = state.player;
+  if (!hold || hold.holdKind !== 'deploy') return null;
+  const isNothingLoaded = OCC.deployCountFor(state, hold.id, hold.heldSeconds, config) === 0;
+  if (!isNothingLoaded || deployStopReason(state, hold, config)) return null;
+  return { ...state, player: { ...state.player, hold: { ...hold, isReleaseQueued: true } } };
+};
+
+// A queued early release fires as soon as the first item is loaded.
+OCC.isQueuedReleaseReady = function isQueuedReleaseReady(state, config) {
+  const { hold } = state.player;
+  return Boolean(hold && hold.isReleaseQueued) && OCC.deployCountFor(state, hold.id, hold.heldSeconds, config) >= 1;
 };

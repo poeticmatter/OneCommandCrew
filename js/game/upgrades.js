@@ -49,7 +49,7 @@ const UPGRADE_POOLS = {
     { id: 'droneDamage', text: 'DRONE +30%', apply: scale('deploy.interceptors.hullDamage', 1.3) },
     { id: 'droneCap', text: 'DRONE CAP +1', apply: add('deploy.interceptors.maxActive', 1) },
     { id: 'disruptorLife', text: 'DISRUPT +30%', apply: scale('deploy.disruptor.lifeSeconds', 1.3) },
-    { id: 'fastLoad', text: 'LOAD FASTER', apply: scale('deploy.secondsPerExtra', 0.75) },
+    { id: 'fastLoad', text: 'LOAD FASTER', apply: scale('deploy.secondsPerItem', 0.75) },
     { id: 'ammoCap', text: 'AMMO CAP +4', apply: add('player.maxAmmo', 4) },
     { id: 'speed.deploy', text: 'DEPLOY DIAL+', apply: faster('deploy') },
   ],
