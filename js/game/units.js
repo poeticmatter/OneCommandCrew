@@ -1,4 +1,4 @@
-// Missiles in flight and interceptor drones for both sides.
+// Missiles in flight and interceptor drones for both sides (disruptors are in disruptors.js).
 window.OCC = window.OCC || {};
 
 const OPPONENT = { player: 'enemy', enemy: 'player' };
@@ -74,25 +74,38 @@ function mostAdvanced(missiles) {
   ), null);
 }
 
-// Each shot: 50% aims at the opponent's missiles, 50% at the opponent's drones; with no such target it hits the hull.
+// What each side's drones can aim at. Each shot picks one kind at random (equal odds);
+// if the opponent has none of that kind, the shot hits the hull instead.
+const DRONE_TARGET_KINDS = { player: ['missile', 'drone'], enemy: ['missile', 'drone', 'disruptor'] };
+
+function shootMissile(state, opponent) {
+  const target = mostAdvanced(state.missiles.filter((missile) => missile.owner === opponent));
+  if (!target) return null;
+  const missiles = state.missiles.filter((missile) => missile.id !== target.id);
+  return { state: { ...state, missiles }, shot: { targetKind: 'missile', targetId: target.id, missileDamage: target.damage, ...OCC.missilePosition(target) } };
+}
+
+function shootDrone(state, opponent) {
+  const target = state.drones.find((other) => other.owner === opponent);
+  if (!target) return null;
+  const position = OCC.dronePosition(state, target.id);
+  const drones = state.drones.filter((other) => other.id !== target.id);
+  return { state: { ...state, drones }, shot: { targetKind: 'drone', targetId: target.id, ...position } };
+}
+
+function shootDisruptor(state) {
+  const target = state.disruptors[0];
+  if (!target) return null;
+  const position = OCC.disruptorPosition(target);
+  return { state: OCC.removeDisruptor(state, target.id), shot: { targetKind: 'disruptor', targetId: target.id, ...position } };
+}
+
+const SHOOTERS = { missile: shootMissile, drone: shootDrone, disruptor: shootDisruptor };
+
 function resolveDroneShot(state, drone) {
-  const opponent = OPPONENT[drone.owner];
-  const isAimingAtMissiles = Math.random() < 0.5;
-  if (isAimingAtMissiles) {
-    const target = mostAdvanced(state.missiles.filter((missile) => missile.owner === opponent));
-    if (target) {
-      const missiles = state.missiles.filter((missile) => missile.id !== target.id);
-      return { state: { ...state, missiles }, shot: { targetKind: 'missile', targetId: target.id, missileDamage: target.damage, ...OCC.missilePosition(target) } };
-    }
-  } else {
-    const target = state.drones.find((other) => other.owner === opponent);
-    if (target) {
-      const position = OCC.dronePosition(state, target.id);
-      const drones = state.drones.filter((other) => other.id !== target.id);
-      return { state: { ...state, drones }, shot: { targetKind: 'drone', targetId: target.id, ...position } };
-    }
-  }
-  return { state, shot: { targetKind: 'hull' } };
+  const kinds = DRONE_TARGET_KINDS[drone.owner];
+  const kind = kinds[Math.floor(Math.random() * kinds.length)];
+  return SHOOTERS[kind](state, OPPONENT[drone.owner]) || { state, shot: { targetKind: 'hull' } };
 }
 
 // Ticks every drone; a drone that was shot down earlier in the same tick doesn't fire.

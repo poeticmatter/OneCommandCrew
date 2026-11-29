@@ -650,3 +650,23 @@ Exact times for these were not recorded; they happened before the build started 
 - **By:** HUMAN-CHOSE
 - **Options considered:** doubles the effect / **doubles energy spent (chosen)** / doesn't consume energy
 - **Notes:**
+
+### 2026-11-29 20:10 — [DESIGN] — Iteration 3 placeholder rules and numbers (FOR REVIEW)
+- **Decision:**
+  - Diminishing returns use curve(e) = 1 − (1 − step)^e.
+  - Laser: 12,000 × (1 + 3 × curve), step 0.3 (1 energy ≈ 22,800; 3 ≈ 35,700; max → 48,000).
+  - Railgun: always 25,000 hull; system-hit chance 25% → 95% (step 0.35); a system hit adds 50,000 to the exposed system.
+  - Shield: 30% → 85% vs lasers and 3 s → 12 s (step 0.35); missiles get 40% of the laser reduction. Raising a shield replaces the current one.
+  - A perfect tap at 0 energy still spends 0 (doubling nothing).
+  - Deploy: 1 item, +1 per 0.5 s held, max 6 per release, 1 ammo each; interceptors also limited by free drone slots (4). Ammo starts 8, max 12.
+  - Disruptors: 1.2 s flight, then latch for 10 s; a disruptor falls off if its system goes offline. Enemy drones now pick among your missiles / drones / disruptors (1/3 each, else hull). The enemy laser destroys the oldest disruptor.
+  - Upgrade meters: 30 s to fill; while full, the menu shows a slot 0.45× normal width at the end of its wheel; one offer per menu, rerolled after taking. Being anywhere in a sub-menu (including holding) pauses that menu's meter.
+  - Upgrade pools — Energy: LASER +25%, RAIL +25%, RAIL SYS +10%, SHIELD +2s, SHIELD +8%, PERFECT +5%, ENERGY DIAL+, COMMAND DIAL+. Deploy: MISSILE +25%, DRONE +30%, DRONE CAP +1, DISRUPT +30% (life), LOAD FASTER, AMMO CAP +4, DEPLOY DIAL+. Salvage: REPAIR +30%, RAMP +50%, SALVAGE +50%, AMMO -2 MATS, DRIFT +5s, HULL +10%, SALVAGE DIAL+.
+  - Removed: Upgrades wheel, slow motion, sweep bonus, the Utility Disrupt hold, idle shield charge/decay.
+- **By:** CLAUDE
+- **Notes:**
+
+### 2026-11-29 20:10 — [DEV] — Iteration 3 build
+- **Decision:** Slots now have widths (OCC.wheelLayout), so the narrow upgrade slot can appear and disappear. COMMAND center shows ⚡ energy with a ring filling across the current section; COMMAND slots show "UPGRADE!" when that menu has an offer. Energy slots preview the effect at current energy (damage / system chance / shield % and seconds). Deploy hold shows ×N loading with a ring. Disruptors drawn as purple rings (pulsing in flight, shrinking as they wear out). Shield HUD bar drains with time left. Smoke test: varied tempo bot plus a coverage line listing how often each action happened.
+- **By:** CLAUDE
+- **Notes:**

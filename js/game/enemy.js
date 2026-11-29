@@ -16,14 +16,9 @@ OCC.isSystemOnline = function isSystemOnline(system) {
   return system.offlineTimer <= 0;
 };
 
-// Disrupted systems are online (damageable, can be exposed) but don't charge or act.
+// Disrupted (jammed) systems are online (damageable, can be exposed) but don't charge or act.
 OCC.isSystemDisrupted = function isSystemDisrupted(system) {
   return system.disruptedTimer > 0;
-};
-
-OCC.disruptSystem = function disruptSystem(enemy, systemId, durationSeconds) {
-  const system = enemy.systems[systemId];
-  return { ...enemy, systems: { ...enemy.systems, [systemId]: { ...system, disruptedTimer: Math.max(system.disruptedTimer, durationSeconds) } } };
 };
 
 OCC.systemEffectiveness = function systemEffectiveness(enemy, systemId, enemyConfig) {
@@ -64,12 +59,8 @@ function updateSystems(enemy, dt, enemyConfig, events) {
       events.push({ type: 'systemRebooted', systemId });
       return;
     }
-    if (OCC.isSystemDisrupted(system)) {
-      const disruptedTimer = system.disruptedTimer - dt;
-      systems[systemId] = { ...system, disruptedTimer: Math.max(0, disruptedTimer) };
-      if (disruptedTimer <= 0) events.push({ type: 'disruptionEnded', systemId });
-      return;
-    }
+    // Jammed by a disruptor (disruptors.js sets disruptedTimer): the system holds its charge.
+    if (OCC.isSystemDisrupted(system)) return;
     const chargeTimer = system.chargeTimer - dt;
     if (systemId === 'laser' && Math.ceil(chargeTimer) < Math.ceil(system.chargeTimer) && chargeTimer > 0) {
       events.push({ type: 'countdownTick', secondsLeft: Math.ceil(chargeTimer) });

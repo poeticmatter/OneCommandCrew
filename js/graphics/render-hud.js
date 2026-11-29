@@ -50,30 +50,25 @@ function drawEnemyPanel(ctx, view) {
   if (enemyDrones > 0) OCC.drawText(ctx, `enemy drones ${enemyDrones}`, 44, OCC.WORLD.enemyDroneY, { size: 16, color: OCC.THEME.units.enemy, align: 'left', weight: 700 });
 }
 
-// Two thin bars: shield strength vs lasers (and drone fire) and vs missiles, against the never-reached maximum.
+// The raised shield: a bar draining with its remaining time, labelled with its strength.
 function drawShieldRow(ctx, view) {
-  const { combat, config, layout } = view;
+  const { combat, layout } = view;
   const { shield } = combat.player;
-  const kinds = [{ kind: 'laser', label: 'vs LASER' }, { kind: 'missile', label: 'vs MISSILE' }];
-  const barWidth = 300;
-  OCC.drawText(ctx, 'SHIELD', 40, layout.shieldRowY - 26, { size: 16, color: OCC.THEME.shield.laser, align: 'left' });
-  kinds.forEach(({ kind, label }, index) => {
-    const x = 40 + index * (barWidth + 40);
-    const reduction = OCC.shieldReduction(shield, kind, config.shields);
-    const max = kind === 'missile' ? config.shields.maxMissileReduction : config.shields.maxLaserReduction;
-    const bar = { x, y: layout.shieldRowY - 10, width: barWidth, height: 26 };
-    OCC.drawBar(ctx, bar, reduction, { fill: OCC.THEME.shield[kind], border: OCC.THEME.palette.borderDim });
-    // Tick where the maximum sits, so the "never 100%" ceiling is visible.
-    ctx.fillStyle = OCC.THEME.palette.textDim;
-    ctx.fillRect(x + barWidth * max - 1, bar.y - 4, 3, bar.height + 8);
-    OCC.drawText(ctx, `${label} ${Math.round(reduction * 100)}%`, x + barWidth / 2, bar.y + bar.height / 2 + 1, { size: 15, color: OCC.THEME.palette.white });
-  });
+  const bar = { x: 40, y: layout.shieldRowY - 14, width: 640, height: 30 };
+  if (!shield) {
+    OCC.drawBar(ctx, bar, 0, { fill: OCC.THEME.shield.laser, border: OCC.THEME.palette.borderDim });
+    OCC.drawText(ctx, 'NO SHIELD', 360, bar.y + bar.height / 2 + 1, { size: 17, color: OCC.THEME.palette.muted });
+    return;
+  }
+  OCC.drawBar(ctx, bar, shield.remaining / shield.durationSeconds, { fill: OCC.dimColor(OCC.THEME.shield.laser, 0.35), border: OCC.THEME.shield.laser });
+  const text = `SHIELD ${Math.round(shield.laserReduction * 100)}% laser · ${Math.round(shield.missileReduction * 100)}% missile · ${shield.remaining.toFixed(1)}s`;
+  OCC.drawText(ctx, text, 360, bar.y + bar.height / 2 + 1, { size: 17, color: OCC.THEME.palette.white });
 }
 
 function drawPlayerPanel(ctx, view) {
   const { config, combat, layout, displayPlayerHull, time } = view;
   const playerDrones = combat.drones.filter((drone) => drone.owner === 'player').length;
-  const status = `MATERIALS ${Math.floor(combat.player.materials)}    MISSILES ×${combat.player.ammo}    DRONES ${playerDrones}/${config.weapons.interceptors.maxActive}`;
+  const status = `MATERIALS ${Math.floor(combat.player.materials)}    AMMO ${combat.player.ammo}    DRONES ${playerDrones}/${config.deploy.interceptors.maxActive}`;
   OCC.drawText(ctx, status, 360, layout.playerStatusY, { size: 22, color: OCC.THEME.palette.text, weight: 700 });
   OCC.drawBar(ctx, layout.playerHullBar, displayPlayerHull / config.player.maxHull, { fill: OCC.THEME.palette.playerHull });
   const hullBar = layout.playerHullBar;

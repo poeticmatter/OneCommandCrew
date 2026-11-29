@@ -1,10 +1,12 @@
 // Wheel definitions and the continuous dial. Pure functions: each returns a new nav state.
+// Titles, labels and colors live in graphics/theme.js, keyed by wheel and slot id.
 window.OCC = window.OCC || {};
 
 OCC.MAIN_WHEEL = 'main';
-OCC.WEAPONS_WHEEL = 'weapons';
-OCC.UTILITY_WHEEL = 'utility';
-OCC.UPGRADES_WHEEL = 'upgrades';
+OCC.ENERGY_WHEEL = 'energy';
+OCC.DEPLOY_WHEEL = 'deploy';
+OCC.SALVAGE_WHEEL = 'salvage';
+OCC.SUB_MENUS = [OCC.ENERGY_WHEEL, OCC.DEPLOY_WHEEL, OCC.SALVAGE_WHEEL];
 
 function lapSecondsFor(config, wheelId) {
   const seconds = config.wheel.secondsPerLapByWheel[wheelId];
@@ -12,80 +14,90 @@ function lapSecondsFor(config, wheelId) {
   return seconds;
 }
 
-// Wheels hold only rules. Titles, labels, hints and colors live in graphics/theme.js, keyed by wheel and slot id.
+function upgradeSlot(menuId) {
+  return { id: 'upgrade', kind: 'upgrade', menuId };
+}
+
 OCC.buildWheels = function buildWheels(config) {
   const wheel = (id, slots, rules = {}) => ({ id, lapSeconds: lapSecondsFor(config, id), slots, ...rules });
   return {
-    // Every full section the dial crosses untouched charges shields (see updateNav 'idleSection').
+    // Every full section the dial crosses untouched stores 1 energy (see updateNav 'idleSection').
     [OCC.MAIN_WHEEL]: wheel(OCC.MAIN_WHEEL, [
-      { id: 'weapons', kind: 'enter', target: OCC.WEAPONS_WHEEL },
-      { id: 'utility', kind: 'enter', target: OCC.UTILITY_WHEEL },
-      { id: 'upgrades', kind: 'enter', target: OCC.UPGRADES_WHEEL },
-    ], { chargesShieldOnIdleSection: true }),
-    [OCC.WEAPONS_WHEEL]: wheel(OCC.WEAPONS_WHEEL, [
-      { id: 'laser', kind: 'fire', weaponId: 'laser' },
-      { id: 'railgun', kind: 'fire', weaponId: 'railgun' },
-      { id: 'missile', kind: 'fire', weaponId: 'missile' },
-      { id: 'interceptors', kind: 'fire', weaponId: 'interceptors' },
+      { id: 'energy', kind: 'enter', target: OCC.ENERGY_WHEEL },
+      { id: 'deploy', kind: 'enter', target: OCC.DEPLOY_WHEEL },
+      { id: 'salvage', kind: 'enter', target: OCC.SALVAGE_WHEEL },
+    ], { chargesEnergyOnIdleSection: true }),
+    [OCC.ENERGY_WHEEL]: wheel(OCC.ENERGY_WHEEL, [
+      { id: 'laser', kind: 'energy', actionId: 'laser' },
+      { id: 'railgun', kind: 'energy', actionId: 'railgun' },
+      { id: 'shield', kind: 'energy', actionId: 'shield' },
+      upgradeSlot(OCC.ENERGY_WHEEL),
     ], { hasSweetSpots: true }),
-    [OCC.UTILITY_WHEEL]: wheel(OCC.UTILITY_WHEEL, [
-      { id: 'repair', kind: 'hold', utilityId: 'repair' },
-      { id: 'buildAmmo', kind: 'hold', utilityId: 'buildAmmo' },
-      { id: 'collect', kind: 'hold', utilityId: 'collect' },
-      { id: 'disruption', kind: 'hold', utilityId: 'disruption' },
+    [OCC.DEPLOY_WHEEL]: wheel(OCC.DEPLOY_WHEEL, [
+      { id: 'missile', kind: 'hold', holdKind: 'deploy', itemId: 'missile' },
+      { id: 'interceptors', kind: 'hold', holdKind: 'deploy', itemId: 'interceptors' },
+      { id: 'disruptor', kind: 'hold', holdKind: 'deploy', itemId: 'disruptor' },
+      upgradeSlot(OCC.DEPLOY_WHEEL),
     ]),
-    // Offers are rolled into combat state; slots point at offer positions. Time slows while this wheel is open.
-    [OCC.UPGRADES_WHEEL]: wheel(OCC.UPGRADES_WHEEL, [
-      { id: 'offer0', kind: 'upgrade', offerIndex: 0 },
-      { id: 'offer1', kind: 'upgrade', offerIndex: 1 },
-      { id: 'offer2', kind: 'upgrade', offerIndex: 2 },
-      { id: 'back', kind: 'back' },
-    ], { hasLapMark: true, isSlowMotion: true }),
+    [OCC.SALVAGE_WHEEL]: wheel(OCC.SALVAGE_WHEEL, [
+      { id: 'collect', kind: 'hold', holdKind: 'salvage', utilityId: 'collect' },
+      { id: 'buildAmmo', kind: 'hold', holdKind: 'salvage', utilityId: 'buildAmmo' },
+      { id: 'repair', kind: 'hold', holdKind: 'salvage', utilityId: 'repair' },
+      upgradeSlot(OCC.SALVAGE_WHEEL),
+    ]),
   };
 };
 
-// position: 0..1 around the current wheel, starting at the top (the lap mark).
+// The wheel's visible slots as arcs of the dial (0..1). Upgrade slots are narrow and only present while
+// that menu's offer is ready, so the layout depends on game state.
+OCC.wheelLayout = function wheelLayout(wheel, combat, config) {
+  const visible = wheel.slots.filter((slot) => slot.kind !== 'upgrade' || OCC.isUpgradeReady(combat.upgrades, slot.menuId, config.upgrades));
+  const weightOf = (slot) => (slot.kind === 'upgrade' ? config.wheel.upgradeSlotWeight : 1);
+  const totalWeight = visible.reduce((total, slot) => total + weightOf(slot), 0);
+  let start = 0;
+  return visible.map((slot, index) => {
+    const end = start + weightOf(slot) / totalWeight;
+    const segment = { slot, index, start, end: index === visible.length - 1 ? 1 : end };
+    start = end;
+    return segment;
+  });
+};
+
+OCC.segmentAt = function segmentAt(layout, position) {
+  return layout.find((segment) => position < segment.end) || layout[layout.length - 1];
+};
+
+OCC.positionInSegment = function positionInSegment(segment, position) {
+  return (position - segment.start) / (segment.end - segment.start);
+};
+
+// position: 0..1 around the current wheel, starting at the top.
+// isHolding: a hold slot is being held; the dial is frozen until release. heldSlot: which one.
+// isIdleSectionArmed: the COMMAND dial crossed a section boundary since the last tap, so the next boundary completes
+// an untouched section. The run starts with the dial on a boundary, so the first section already counts.
 OCC.createNav = function createNav() {
-  // isHolding: a Utility slot is being held; the dial is frozen until release.
-  // isIdleSectionArmed: the COMMAND dial has crossed a section boundary since the last tap, so the next boundary
-  // completes an untouched section. The run starts with the dial on a boundary, so the first section already counts.
-  return { wheelId: OCC.MAIN_WHEEL, position: 0, mainPosition: 0, lapsPassed: 0, holdTimer: 0, isHolding: false, isIdleSectionArmed: true };
+  return {
+    wheelId: OCC.MAIN_WHEEL, position: 0, mainPosition: 0, lapsPassed: 0, holdTimer: 0,
+    isHolding: false, heldSlot: null, isIdleSectionArmed: true,
+  };
 };
 
-OCC.slotIndexAt = function slotIndexAt(position, slotCount) {
-  return Math.min(slotCount - 1, Math.floor(position * slotCount));
-};
-
-OCC.positionInSlot = function positionInSlot(position, slotCount) {
-  return position * slotCount - OCC.slotIndexAt(position, slotCount);
-};
-
-OCC.currentSlotIndex = function currentSlotIndex(nav, wheels) {
-  return OCC.slotIndexAt(nav.position, wheels[nav.wheelId].slots.length);
-};
-
-OCC.currentSlot = function currentSlot(nav, wheels) {
-  return wheels[nav.wheelId].slots[OCC.currentSlotIndex(nav, wheels)];
-};
-
-// Advances the dial. Events: 'step' when it crosses into a new slot, 'lap' when it passes the mark,
-// 'idleSection' when a shield-charging wheel completes a full section with no tap.
-OCC.updateNav = function updateNav(nav, wheels, dt) {
+// Advances the dial. Events: 'step' on crossing into a new slot, 'lap' on passing the top,
+// 'idleSection' when an energy-charging wheel completes a full section with no tap.
+OCC.updateNav = function updateNav(nav, wheel, layout, dt) {
   if (nav.isHolding) return { nav, events: [] };
   if (nav.holdTimer > 0) {
     return { nav: { ...nav, holdTimer: Math.max(0, nav.holdTimer - dt) }, events: [] };
   }
-  const wheel = wheels[nav.wheelId];
-  const previousSlot = OCC.currentSlotIndex(nav, wheels);
+  const previousSlotId = OCC.segmentAt(layout, nav.position).slot.id;
   const advanced = nav.position + dt / wheel.lapSeconds;
   const hasLapped = advanced >= 1;
   const next = { ...nav, position: advanced % 1, lapsPassed: nav.lapsPassed + (hasLapped ? 1 : 0) };
   const events = [];
   if (hasLapped) events.push('lap');
-
-  const hasCrossedBoundary = OCC.currentSlotIndex(next, wheels) !== previousSlot;
+  const hasCrossedBoundary = OCC.segmentAt(layout, next.position).slot.id !== previousSlotId;
   if (hasCrossedBoundary) events.push('step');
-  if (hasCrossedBoundary && wheel.chargesShieldOnIdleSection) {
+  if (hasCrossedBoundary && wheel.chargesEnergyOnIdleSection) {
     if (nav.isIdleSectionArmed) events.push('idleSection');
     next.isIdleSectionArmed = true;
   }
@@ -93,37 +105,33 @@ OCC.updateNav = function updateNav(nav, wheels, dt) {
 };
 
 function returnToMain(nav, holdSeconds) {
-  return { ...nav, wheelId: OCC.MAIN_WHEEL, position: nav.mainPosition, lapsPassed: 0, holdTimer: holdSeconds };
+  return { ...nav, wheelId: OCC.MAIN_WHEEL, position: nav.mainPosition, lapsPassed: 0, holdTimer: holdSeconds, isHolding: false, heldSlot: null };
 }
 
-// Tap. Returns { nav, action }: action is the chosen slot plus how it was chosen.
-OCC.selectSlot = function selectSlot(tappedNav, wheels, config) {
+OCC.returnToMainWheel = function returnToMainWheel(nav, config) {
+  return returnToMain(nav, config.wheel.selectHoldSeconds);
+};
+
+// Tap (press). Returns { nav, action }: action is the chosen slot plus how it was chosen.
+OCC.selectSlot = function selectSlot(tappedNav, wheel, layout, config) {
   // Any tap breaks the current idle section.
   const nav = { ...tappedNav, isIdleSectionArmed: false };
-  const wheel = wheels[nav.wheelId];
-  const slot = OCC.currentSlot(nav, wheels);
+  const segment = OCC.segmentAt(layout, nav.position);
+  const { slot } = segment;
   const holdSeconds = config.wheel.selectHoldSeconds;
-  if (slot.kind === 'disabled') return { nav, action: slot };
   if (slot.kind === 'enter') {
     // Sub-wheels always start at slot 1 (at the top); only the main wheel resumes.
     const entered = { ...nav, wheelId: slot.target, position: 0, mainPosition: nav.position, lapsPassed: 0, holdTimer: holdSeconds };
     return { nav: entered, action: slot };
   }
-  if (slot.kind === 'hold') return { nav: { ...nav, isHolding: true }, action: slot };
-  // Whether an upgrade pick leaves the wheel depends on a pick being ready; the caller decides (returnToMainWheel).
-  if (slot.kind === 'upgrade') return { nav, action: slot };
-  const inSlot = OCC.positionInSlot(nav.position, wheel.slots.length);
-  const isSweetSpot = Boolean(wheel.hasSweetSpots) && inSlot >= 1 - config.weapons.sweetSpotFraction;
-  return { nav: returnToMain(nav, holdSeconds), action: { ...slot, isSweetSpot, lapsPassed: nav.lapsPassed } };
+  if (slot.kind === 'hold') return { nav: { ...nav, isHolding: true, heldSlot: slot }, action: slot };
+  const isSweetSpot = Boolean(wheel.hasSweetSpots) && slot.kind === 'energy'
+    && OCC.positionInSegment(segment, nav.position) >= 1 - config.energy.sweetSpotFraction;
+  return { nav: returnToMain(nav, holdSeconds), action: { ...slot, isSweetSpot } };
 };
 
-// Release of a held Utility slot. Returns { nav, action } where action is the slot that was held, or null.
-OCC.releaseHold = function releaseHold(nav, wheels, config) {
+// Release of a held slot. Returns { nav, action } where action is the slot that was held, or null.
+OCC.releaseHold = function releaseHold(nav, config) {
   if (!nav.isHolding) return { nav, action: null };
-  const slot = OCC.currentSlot(nav, wheels);
-  return { nav: { ...returnToMain(nav, config.wheel.selectHoldSeconds), isHolding: false }, action: slot };
-};
-
-OCC.returnToMainWheel = function returnToMainWheel(nav, config) {
-  return returnToMain(nav, config.wheel.selectHoldSeconds);
+  return { nav: returnToMain(nav, config.wheel.selectHoldSeconds), action: nav.heldSlot };
 };

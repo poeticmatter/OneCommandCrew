@@ -3,109 +3,233 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 global.window = global;
-['config', 'format', 'wheels', 'shields', 'enemy', 'units', 'materials', 'utility', 'upgrades', 'combat', 'run-log']
+['config', 'format', 'wheels', 'energy', 'enemy', 'units', 'disruptors', 'materials', 'salvage', 'deploy', 'hold', 'upgrades', 'combat', 'player-actions', 'run-log']
   .forEach((file) => require(`../js/game/${file}.js`));
 
 const config = OCC.CONFIG;
 const wheels = OCC.buildWheels(config);
+const fresh = () => OCC.createCombat(config);
+const layoutOf = (wheelId, combat = fresh()) => OCC.wheelLayout(wheels[wheelId], combat, config);
+
+function select(nav, combat = fresh()) {
+  return OCC.selectSlot(nav, wheels[nav.wheelId], layoutOf(nav.wheelId, combat), config);
+}
 
 function enter(wheelId) {
-  const mainIndex = wheels[OCC.MAIN_WHEEL].slots.findIndex((slot) => slot.target === wheelId);
-  const nav = { ...OCC.createNav(), position: (mainIndex + 0.5) / 4 };
-  return OCC.selectSlot(nav, wheels, config).nav;
+  const segment = layoutOf(OCC.MAIN_WHEEL).find((candidate) => candidate.slot.target === wheelId);
+  return select({ ...OCC.createNav(), position: (segment.start + segment.end) / 2 }).nav;
 }
 
-function atPosition(nav, position) {
-  return { ...nav, position, holdTimer: 0 };
+function withPlayer(overrides, combat = fresh()) {
+  return { ...combat, player: { ...combat.player, ...overrides } };
 }
 
-test('entering Weapons puts the dial on Lasers so you can fire immediately', () => {
-  const { action } = OCC.selectSlot(enter(OCC.WEAPONS_WHEEL), wheels, config);
-  assert.strictEqual(action.weaponId, 'laser');
+// --- Dial -------------------------------------------------------------------
+
+test('entering Energy puts the dial on Laser so you can fire immediately', () => {
+  assert.strictEqual(select(enter(OCC.ENERGY_WHEEL)).action.actionId, 'laser');
 });
 
-test('every action returns to the main wheel where the dial left it', () => {
-  const inWeapons = enter(OCC.WEAPONS_WHEEL);
-  const { nav } = OCC.selectSlot(inWeapons, wheels, config);
+test('an Energy action returns to COMMAND where the dial left it', () => {
+  const inEnergy = enter(OCC.ENERGY_WHEEL);
+  const { nav } = select(inEnergy);
   assert.strictEqual(nav.wheelId, OCC.MAIN_WHEEL);
-  assert.strictEqual(nav.position, inWeapons.mainPosition);
+  assert.strictEqual(nav.position, inEnergy.mainPosition);
 });
 
-test('tapping in the last 5% of a weapon slot is a sweet spot; earlier is not', () => {
-  const nav = enter(OCC.WEAPONS_WHEEL);
-  assert.ok(OCC.selectSlot(atPosition(nav, 0.249), wheels, config).action.isSweetSpot);
-  assert.ok(!OCC.selectSlot(atPosition(nav, 0.2), wheels, config).action.isSweetSpot);
+test('tapping in the last 15% of an Energy slot is perfect; earlier is not', () => {
+  const nav = enter(OCC.ENERGY_WHEEL);
+  const laserEnd = layoutOf(OCC.ENERGY_WHEEL)[0].end;
+  assert.ok(select({ ...nav, position: laserEnd - 0.01 }).action.isSweetSpot);
+  assert.ok(!select({ ...nav, position: laserEnd * 0.5 }).action.isSweetSpot);
 });
 
-test('an untouched full section of COMMAND is an idle section', () => {
-  const nav = { ...OCC.createNav(), position: 0.3 };
-  const result = OCC.updateNav(nav, wheels, wheels[OCC.MAIN_WHEEL].lapSeconds * 0.05);
+test('an untouched full section of COMMAND stores energy', () => {
+  const result = OCC.updateNav({ ...OCC.createNav(), position: 0.3 }, wheels.main, layoutOf('main'), 0.2);
   assert.ok(result.events.includes('idleSection'));
 });
 
 test('after a tap, the next section boundary only starts the idle section', () => {
-  const tapped = OCC.selectSlot({ ...OCC.createNav(), position: 0.1 }, wheels, config).nav; // enter WEAPONS
-  const back = OCC.selectSlot(tapped, wheels, config).nav; // fire lasers, back on COMMAND
-  const result = OCC.updateNav({ ...back, position: 0.32, holdTimer: 0 }, wheels, 0.1);
+  const back = select(enter(OCC.ENERGY_WHEEL)).nav;
+  const result = OCC.updateNav({ ...back, position: 0.32, holdTimer: 0 }, wheels.main, layoutOf('main'), 0.1);
   assert.ok(result.events.includes('step'));
   assert.ok(!result.events.includes('idleSection'));
-  assert.ok(result.nav.isIdleSectionArmed);
 });
 
-test('each shield charge adds less than the one before', () => {
-  const at = (charge) => OCC.shieldReduction({ charge }, 'laser', config.shields);
+test('holding a Deploy slot freezes the dial until release', () => {
+  const held = select({ ...enter(OCC.DEPLOY_WHEEL), position: 0.1, holdTimer: 0 }).nav;
+  assert.strictEqual(OCC.updateNav(held, wheels.deploy, layoutOf('deploy'), 1).nav.position, 0.1);
+  assert.strictEqual(OCC.releaseHold(held, config).nav.wheelId, OCC.MAIN_WHEEL);
+});
+
+test('the small upgrade slot only appears when that menu\'s meter is full', () => {
+  const combat = fresh();
+  assert.ok(!layoutOf('energy', combat).some((segment) => segment.slot.kind === 'upgrade'));
+  const ready = { ...combat, upgrades: { ...combat.upgrades, meters: { ...combat.upgrades.meters, energy: config.upgrades.meterSeconds } } };
+  const layout = layoutOf('energy', ready);
+  const upgrade = layout.find((segment) => segment.slot.kind === 'upgrade');
+  assert.ok(upgrade && upgrade.end - upgrade.start < layout[0].end - layout[0].start);
+});
+
+// --- Energy -----------------------------------------------------------------
+
+test('any Energy action spends all stored energy', () => {
+  const { state } = OCC.applyEnergyAction(withPlayer({ energy: 5 }), 'laser', false, config);
+  assert.strictEqual(state.player.energy, 0);
+});
+
+test('energy actions still work with no energy', () => {
+  const { events } = OCC.applyEnergyAction(fresh(), 'laser', false, config);
+  assert.strictEqual(events.find((event) => event.type === 'playerFire').damage, config.energy.laser.baseDamage);
+});
+
+test('each extra energy adds less laser damage than the one before', () => {
+  const at = (energy) => OCC.laserDamageFor(energy, config.energy);
   assert.ok(at(1) - at(0) > at(2) - at(1));
 });
 
-test('shields never stop all the damage', () => {
-  assert.ok(OCC.shieldReduction({ charge: 1000 }, 'laser', config.shields) < 1);
+test('a perfect tap spends energy as if it were doubled', () => {
+  assert.strictEqual(OCC.energySpentFor(3, true, config.energy), 6);
 });
 
-test('shield charge decays over time', () => {
-  const shield = OCC.decayShield({ charge: 2 }, config.shields.decaySecondsPerCharge, config.shields);
-  assert.strictEqual(shield.charge, 1);
+test('more energy makes the shield stronger and longer, never total', () => {
+  const weak = OCC.shieldFor(0, config.energy);
+  const strong = OCC.shieldFor(10, config.energy);
+  assert.ok(strong.laserReduction > weak.laserReduction && strong.durationSeconds > weak.durationSeconds);
+  assert.ok(OCC.shieldFor(1000, config.energy).laserReduction < 1);
 });
 
-test('railgun puts most of its damage into the exposed system', () => {
-  const combat = OCC.createCombat(config);
-  const { events } = OCC.applyFire(combat, 'railgun', false, config);
-  const fire = events.find((event) => event.type === 'playerFire');
-  assert.ok(fire.systemDamage > fire.hullDamage);
-  assert.strictEqual(fire.systemId, combat.enemy.exposedId);
+test('shields reduce enemy lasers more than enemy missiles', () => {
+  const shield = OCC.shieldFor(2, config.energy);
+  assert.ok(OCC.shieldReduction(shield, 'laser') > OCC.shieldReduction(shield, 'missile'));
 });
 
-test('lasers hit only the hull', () => {
-  const combat = OCC.createCombat(config);
-  const { state } = OCC.applyFire(combat, 'laser', false, config);
-  assert.deepStrictEqual(state.enemy.systems, combat.enemy.systems);
-  assert.ok(state.enemy.hull < combat.enemy.hull);
+test('a raised shield expires after its duration', () => {
+  const shield = OCC.shieldFor(0, config.energy);
+  assert.strictEqual(OCC.updateShield(shield, shield.durationSeconds + 0.1, []), null);
 });
 
-test('firing a missile with no ammo does nothing but report it', () => {
-  const combat = OCC.createCombat(config);
-  const empty = { ...combat, player: { ...combat.player, ammo: 0 } };
-  const { state, events } = OCC.applyFire(empty, 'missile', false, config);
-  assert.strictEqual(state.missiles.length, 0);
+test('railgun always damages the hull, even when it misses the system', () => {
+  const original = Math.random;
+  Math.random = () => 0.999;
+  try {
+    const { events } = OCC.applyEnergyAction(fresh(), 'railgun', false, config);
+    const fire = events.find((event) => event.type === 'playerFire');
+    assert.ok(!fire.isSystemHit && fire.hullDamage === config.energy.railgun.hullDamage);
+  } finally {
+    Math.random = original;
+  }
+});
+
+test('more energy raises the railgun system-hit chance', () => {
+  assert.ok(OCC.railgunSystemChanceFor(4, config.energy) > OCC.railgunSystemChanceFor(0, config.energy));
+});
+
+// --- Deploy -----------------------------------------------------------------
+
+test('holding Deploy longer launches more, each costing one ammo', () => {
+  const combat = withPlayer({ ammo: 10 });
+  const short = OCC.deployCountFor(combat, 'missile', 0.1, config);
+  const long = OCC.deployCountFor(combat, 'missile', 1.6, config);
+  assert.ok(long > short);
+  const after = OCC.launchDeploy(combat, 'missile', 1.6, config, []);
+  assert.strictEqual(after.player.ammo, 10 - long);
+  assert.strictEqual(after.missiles.length, long);
+});
+
+test('deploying with no ammo launches nothing', () => {
+  const events = [];
+  const after = OCC.launchDeploy(withPlayer({ ammo: 0 }), 'disruptor', 2, config, events);
+  assert.strictEqual(after.disruptors.length, 0);
   assert.strictEqual(events[0].type, 'fireFailed');
 });
 
+test('a disruptor that arrives jams a system until it wears out', () => {
+  let state = OCC.createDisruptor(fresh(), config.deploy.disruptor);
+  state = OCC.updateDisruptors(state, config.deploy.disruptor.flightSeconds + 0.01, []);
+  const jammedId = state.disruptors[0].systemId;
+  assert.ok(OCC.isSystemDisrupted(state.enemy.systems[jammedId]));
+  state = OCC.updateDisruptors(state, config.deploy.disruptor.lifeSeconds, []);
+  assert.strictEqual(state.disruptors.length, 0);
+  assert.ok(!OCC.isSystemDisrupted(state.enemy.systems[jammedId]));
+});
+
+test('an enemy laser shot destroys a disruptor', () => {
+  const state = OCC.createDisruptor(fresh(), config.deploy.disruptor);
+  assert.strictEqual(OCC.laserDestroysDisruptor(state, []).disruptors.length, 0);
+});
+
+// --- Salvage ----------------------------------------------------------------
+
+function holding(id, overrides = {}) {
+  return OCC.startHold(withPlayer(overrides), { holdKind: 'salvage', utilityId: id }).state;
+}
+
+test('repairing without materials still works at a fraction of the rate', () => {
+  const withMats = OCC.updateHold(holding('repair', { hull: 10000, materials: 100 }), 0.1, config, []);
+  const without = OCC.updateHold(holding('repair', { hull: 10000, materials: 0 }), 0.1, config, []);
+  const ratio = (without.player.hull - 10000) / (withMats.player.hull - 10000);
+  assert.ok(Math.abs(ratio - config.salvage.repair.noMaterialsRateFraction) < 0.001);
+});
+
+test('repairing at full hull spends no materials', () => {
+  assert.strictEqual(OCC.updateHold(holding('repair', { materials: 50 }), 0.5, config, []).player.materials, 50);
+});
+
+test('holding Ammo spends materials to build ammo', () => {
+  let state = holding('buildAmmo', { materials: 100, ammo: 0 });
+  for (let i = 0; i < 20; i++) state = OCC.updateHold(state, 0.1, config, []);
+  assert.ok(state.player.ammo >= 1 && state.player.materials < 100);
+});
+
+test('uncollected materials drift away after their lifetime', () => {
+  let state = OCC.spawnMaterials(fresh(), { x: 360, y: 500, value: 3 });
+  const events = [];
+  state = OCC.updatePickups(state, config.materials.driftLifeSeconds + 0.1, { isCollecting: false }, config, events);
+  assert.strictEqual(state.pickups.length, 0);
+  assert.strictEqual(events[0].type, 'materialsLost');
+});
+
+test('holding Collect pulls materials into the ship', () => {
+  let state = OCC.spawnMaterials(fresh(), { x: 360, y: 500, value: 3 });
+  const before = state.player.materials;
+  for (let i = 0; i < 60; i++) state = OCC.updatePickups(state, 1 / 30, { isCollecting: true }, config, []);
+  assert.strictEqual(state.player.materials, before + 3);
+});
+
+// --- Upgrades ---------------------------------------------------------------
+
+test('an upgrade meter fills while you are away from that menu and pauses inside it', () => {
+  const upgrades = OCC.updateUpgradeMeters(OCC.createUpgrades(), 10, OCC.ENERGY_WHEEL, config.upgrades, []);
+  assert.strictEqual(upgrades.meters.energy, 0);
+  assert.strictEqual(upgrades.meters.deploy, 10);
+});
+
+test('taking an upgrade empties that menu\'s meter and records it', () => {
+  const combat = fresh();
+  const { state } = OCC.takeUpgrade(combat, OCC.DEPLOY_WHEEL, config);
+  assert.strictEqual(state.upgrades.meters.deploy, 0);
+  assert.deepStrictEqual(state.upgrades.taken, [combat.upgrades.offers.deploy]);
+});
+
+test('a dial speed upgrade makes that wheel faster and leaves the base config alone', () => {
+  const upgraded = OCC.applyUpgrades(config, ['speed.energy']);
+  assert.ok(upgraded.wheel.secondsPerLapByWheel.energy < config.wheel.secondsPerLapByWheel.energy);
+  assert.strictEqual(config.wheel.secondsPerLapByWheel.energy, 3.6);
+});
+
+// --- Enemy ------------------------------------------------------------------
+
 test('a destroyed system goes offline and the overflow spills onto the hull', () => {
-  const combat = OCC.createCombat(config);
-  const laser = { ...combat.enemy.systems.laser, hp: 100 };
-  const fragile = { ...combat.enemy, systems: { ...combat.enemy.systems, laser } };
+  const combat = fresh();
+  const fragile = { ...combat.enemy, systems: { ...combat.enemy.systems, laser: { ...combat.enemy.systems.laser, hp: 100 } } };
   const result = OCC.damageEnemy(fragile, { hullDamage: 0, systemDamage: 1100 }, config.enemy, []);
   assert.ok(!OCC.isSystemOnline(result.enemy.systems.laser));
   assert.strictEqual(result.enemy.hull, combat.enemy.hull - 1000);
 });
 
-test('shields reduce enemy lasers more than enemy missiles', () => {
-  const shield = { charge: 2 };
-  assert.ok(OCC.shieldReduction(shield, 'laser', config.shields) > OCC.shieldReduction(shield, 'missile', config.shields));
-});
-
 test('an interceptor drone with no targets hits the hull', () => {
-  const combat = OCC.createCombat(config);
-  const withDrone = { ...combat, drones: [{ id: 99, owner: 'player', fireTimer: 0.001 }] };
+  const withDrone = { ...fresh(), drones: [{ id: 99, owner: 'player', fireTimer: 0.001 }] };
   const events = [];
   OCC.updateDrones(withDrone, 0.01, () => 1, events);
   assert.strictEqual(events[0].targetKind, 'hull');
@@ -114,112 +238,6 @@ test('an interceptor drone with no targets hits the hull', () => {
 test('run log reports damage the enemy prevented by intercepting your missiles', () => {
   let runLog = OCC.createRunLog();
   runLog = OCC.recordRunEntry(runLog, 1, { type: 'droneShot', owner: 'enemy', droneId: 1, targetKind: 'missile', targetId: 2, missileDamage: 50000 });
-  const combat = { ...OCC.createCombat(config), outcome: 'lost', elapsed: 2 };
-  const text = OCC.formatRunLog(runLog, combat, { config });
+  const text = OCC.formatRunLog(runLog, { ...fresh(), outcome: 'lost', elapsed: 2 }, { config });
   assert.match(text, /Enemy prevented \(intercepts\):\s+50,000/);
-});
-
-
-function holding(utilityId, overrides = {}) {
-  const combat = OCC.createCombat(config);
-  const base = { ...combat, player: { ...combat.player, ...overrides } };
-  return OCC.startUtility(base, utilityId).state;
-}
-
-test('holding a Utility slot freezes the dial until release', () => {
-  const nav = atPosition(enter(OCC.UTILITY_WHEEL), 0.1);
-  const held = OCC.selectSlot(nav, wheels, config).nav;
-  assert.strictEqual(OCC.updateNav(held, wheels, 1).nav.position, 0.1);
-  assert.strictEqual(OCC.releaseHold(held, wheels, config).nav.wheelId, OCC.MAIN_WHEEL);
-});
-
-test('repairing without materials still works at a fraction of the rate', () => {
-  const damaged = { hull: 10000 };
-  const withMats = OCC.updateUtility(holding('repair', { ...damaged, materials: 100 }), 0.1, config, []);
-  const without = OCC.updateUtility(holding('repair', { ...damaged, materials: 0 }), 0.1, config, []);
-  const ratio = (without.player.hull - 10000) / (withMats.player.hull - 10000);
-  assert.ok(Math.abs(ratio - config.utility.repair.noMaterialsRateFraction) < 0.001);
-});
-
-test('holding Build Ammo spends materials to make missiles', () => {
-  let state = holding('buildAmmo', { materials: 100, ammo: 0 });
-  const events = [];
-  for (let i = 0; i < 20; i++) state = OCC.updateUtility(state, 0.1, config, events);
-  assert.ok(state.player.ammo >= 1);
-  assert.ok(state.player.materials < 100);
-});
-
-test('a longer Disruption charge jams the enemy system for longer', () => {
-  const jamFor = (seconds) => {
-    let state = holding('disruption');
-    state = OCC.updateUtility(state, seconds, config, []);
-    return OCC.endUtility(state, config).events.find((event) => event.type === 'disruptionFired').duration;
-  };
-  assert.ok(jamFor(2) > jamFor(0.5));
-});
-
-test('uncollected materials drift away after their lifetime', () => {
-  let state = OCC.spawnMaterials(OCC.createCombat(config), { x: 360, y: 500, value: 3 });
-  const events = [];
-  state = OCC.updatePickups(state, config.materials.driftLifeSeconds + 0.1, { isCollecting: false, pullMultiplier: 1 }, config, events);
-  assert.strictEqual(state.pickups.length, 0);
-  assert.strictEqual(events[0].type, 'materialsLost');
-});
-
-test('holding Collect pulls materials into the ship', () => {
-  let state = OCC.spawnMaterials(OCC.createCombat(config), { x: 360, y: 500, value: 3 });
-  const before = state.player.materials;
-  for (let i = 0; i < 60; i++) state = OCC.updatePickups(state, 1 / 30, { isCollecting: true, pullMultiplier: 1 }, config, []);
-  assert.strictEqual(state.player.materials, before + 3);
-});
-
-test('repairing at full hull spends no materials', () => {
-  const state = OCC.updateUtility(holding('repair', { materials: 50 }), 0.5, config, []);
-  assert.strictEqual(state.player.materials, 50);
-});
-
-test('an upgrade pick becomes ready after the interval', () => {
-  const events = [];
-  const upgrades = OCC.updateUpgradeTimer(OCC.createUpgrades(config.upgrades), config.upgrades.intervalSeconds + 0.1, config.upgrades, events);
-  assert.strictEqual(upgrades.ready, 1);
-  assert.strictEqual(events[0].type, 'upgradeReady');
-});
-
-test('a sweep of the upgrades dial brings the next pick sooner', () => {
-  const combat = OCC.createCombat(config);
-  const { state } = OCC.applyUpgradeSweep(combat, config.upgrades);
-  assert.strictEqual(state.upgrades.timer, combat.upgrades.timer - config.upgrades.sweepBonusSeconds);
-});
-
-test('taking an offer with no pick ready is refused', () => {
-  const result = OCC.takeUpgrade(OCC.createCombat(config), 0, config);
-  assert.strictEqual(result.isTaken, false);
-});
-
-test('taking an offer spends the pick, records it and rerolls the offers', () => {
-  const combat = OCC.createCombat(config);
-  const ready = { ...combat, upgrades: { ...combat.upgrades, ready: 1 } };
-  const { state, isTaken } = OCC.takeUpgrade(ready, 1, config);
-  assert.ok(isTaken);
-  assert.strictEqual(state.upgrades.ready, 0);
-  assert.deepStrictEqual(state.upgrades.taken, [combat.upgrades.offers[1]]);
-});
-
-test('a dial speed upgrade makes that wheel faster and leaves the base config alone', () => {
-  const upgraded = OCC.applyUpgrades(config, ['speed.weapons']);
-  assert.ok(upgraded.wheel.secondsPerLapByWheel.weapons < config.wheel.secondsPerLapByWheel.weapons);
-  assert.strictEqual(config.wheel.secondsPerLapByWheel.weapons, 3.6);
-});
-
-test('a hull upgrade raises max hull and current hull by the same amount', () => {
-  const combat = OCC.createCombat(config);
-  const offers = ['laserDamage', 'speed.main', 'hull'];
-  const ready = { ...combat, upgrades: { ...combat.upgrades, ready: 1, offers } };
-  const { state } = OCC.takeUpgrade(ready, 2, config);
-  assert.strictEqual(state.player.hull, Math.round(config.player.maxHull * 1.1));
-});
-
-test('the offers are one stat, one dial speed and one effect upgrade', () => {
-  const { offers } = OCC.createUpgrades(config.upgrades);
-  assert.deepStrictEqual(offers.map((id) => OCC.upgradeById(id).category), ['stat', 'speed', 'effect']);
 });

@@ -32,49 +32,49 @@ OCC.THEME = {
 
   // Keyed by wheel id. title shows in the wheel center; hint under it.
   wheels: {
-    main: { title: 'COMMAND', color: '#7cf2c8', hint: 'wait = shield' },
-    weapons: { title: 'WEAPONS', color: '#ff4d6d', hint: 'tap at the end' },
-    utility: { title: 'UTILITY', color: '#3fd0ff', hint: 'hold' },
-    upgrades: { title: 'UPGRADES', color: '#c9a2ff', hint: 'time slowed' },
+    main: { title: 'COMMAND', color: '#e8ecff', hint: 'wait = energy' },
+    energy: { title: 'ENERGY', color: '#ffd23f', hint: 'tap at the end' },
+    deploy: { title: 'DEPLOY', color: '#ffb000', hint: 'hold = more' },
+    salvage: { title: 'SALVAGE', color: '#3fd0ff', hint: 'hold' },
   },
 
-  // Keyed by wheel id, then slot id.
+  // Keyed by wheel id, then slot id. 'upgrade' is the small offer slot (its label is the offer text).
   slots: {
     main: {
-      weapons: { label: 'WEAPONS', color: '#ff4d6d' },
-      utility: { label: 'UTILITY', color: '#3fd0ff' },
-      upgrades: { label: 'UPGRADES', color: '#c9a2ff' },
+      energy: { label: 'ENERGY', color: '#ffd23f' },
+      deploy: { label: 'DEPLOY', color: '#ffb000' },
+      salvage: { label: 'SALVAGE', color: '#3fd0ff' },
     },
-    weapons: {
-      laser: { label: 'LASERS', color: '#ff4d6d' },
+    energy: {
+      laser: { label: 'LASER', color: '#ff4d6d' },
       railgun: { label: 'RAILGUN', color: '#ff8a3d' },
-      missile: { label: 'MISSILES', color: '#ffb000' },
-      interceptors: { label: 'INTERCEPT', color: '#ffe066' },
+      shield: { label: 'SHIELD', color: '#7cf2c8' },
+      upgrade: { label: 'UPGRADE', color: '#c9a2ff' },
     },
-    utility: {
-      repair: { label: 'REPAIR', color: '#2fd18a' },
-      buildAmmo: { label: 'AMMO', color: '#ffb000' },
+    deploy: {
+      missile: { label: 'MISSILE', color: '#ffb000' },
+      interceptors: { label: 'DRONES', color: '#ffe066' },
+      disruptor: { label: 'DISRUPTOR', color: '#c9a2ff' },
+      upgrade: { label: 'UPGRADE', color: '#ff9ef0' },
+    },
+    salvage: {
       collect: { label: 'COLLECT', color: '#3fd0ff' },
-      disruption: { label: 'DISRUPT', color: '#c9a2ff' },
-    },
-    upgrades: {
-      offer0: { label: 'OFFER', color: '#ff9ef0' },
-      offer1: { label: 'OFFER', color: '#c9a2ff' },
-      offer2: { label: 'OFFER', color: '#9ea8ff' },
-      back: { label: 'BACK', color: '#6b7390' },
+      buildAmmo: { label: 'AMMO', color: '#ffb000' },
+      repair: { label: 'REPAIR', color: '#2fd18a' },
+      upgrade: { label: 'UPGRADE', color: '#c9a2ff' },
     },
   },
 
   enemySystems: { laser: '#ff4d6d', missile: '#ffb000', interceptor: '#ff8a3d' },
   shield: { laser: '#7cf2c8', missile: '#4fa3c7' },
-  units: { player: '#ffe066', enemy: '#ff5a5a', playerMissile: '#ffb000', perfectMissile: '#ffffff' },
+  units: { player: '#ffe066', enemy: '#ff5a5a', playerMissile: '#ffb000', disruptor: '#c9a2ff' },
+  energy: '#ffd23f',
   pickup: '#3fd0ff',
 
   weaponShots: {
     laser: { color: '#ff4d6d', width: 8, popSize: 44 },
     railgun: { color: '#ff8a3d', width: 20, popSize: 60 },
     missile: { color: '#ffb000', width: 0, popSize: 70 },
-    interceptors: { color: '#ffe066', width: 0, popSize: 30 },
   },
 };
 

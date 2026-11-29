@@ -1,16 +1,18 @@
-// Upgrades: timed windows grant picks; each offer is a pure transform of the run config.
-// The run's effective config = base config with every taken upgrade applied in order (see applyUpgrades).
+// Upgrades live inside the three sub-menus. Each menu's meter fills while you're NOT in that menu
+// (and pauses while you are); when full, that menu shows a small slot with its one offer.
+// Each offer is a pure transform of the run config; effective config = base + every taken upgrade, in order.
 window.OCC = window.OCC || {};
 
-const SPEED_UPGRADE_WHEELS = ['main', 'weapons', 'utility'];
-const OFFER_CATEGORIES = ['stat', 'speed', 'effect'];
+function nodeAt(config, path) {
+  const keys = path.split('.');
+  return { parent: keys.slice(0, -1).reduce((node, key) => node[key], config), key: keys[keys.length - 1] };
+}
 
 function scale(path, factor) {
   return (config) => {
     const next = structuredClone(config);
-    const keys = path.split('.');
-    const parent = keys.slice(0, -1).reduce((node, key) => node[key], next);
-    parent[keys[keys.length - 1]] *= factor;
+    const { parent, key } = nodeAt(next, path);
+    parent[key] *= factor;
     return next;
   };
 }
@@ -18,9 +20,7 @@ function scale(path, factor) {
 function add(path, amount, { min = -Infinity, max = Infinity } = {}) {
   return (config) => {
     const next = structuredClone(config);
-    const keys = path.split('.');
-    const parent = keys.slice(0, -1).reduce((node, key) => node[key], next);
-    const key = keys[keys.length - 1];
+    const { parent, key } = nodeAt(next, path);
     parent[key] = Math.max(min, Math.min(max, parent[key] + amount));
     return next;
   };
@@ -30,34 +30,41 @@ function compose(...transforms) {
   return (config) => transforms.reduce((next, transform) => transform(next), config);
 }
 
-// Text is shown as-is on the wheel: keep it very short.
-const UPGRADE_POOL = [
-  { id: 'laserDamage', category: 'stat', text: 'LASERS +25%', apply: scale('weapons.laser.hullDamage', 1.25) },
-  { id: 'railgunDamage', category: 'stat', text: 'RAILGUN +25%', apply: scale('weapons.railgun.damage', 1.25) },
-  { id: 'missileDamage', category: 'stat', text: 'MISSILES +25%', apply: scale('weapons.missile.damage', 1.25) },
-  { id: 'droneDamage', category: 'stat', text: 'DRONE DMG +30%', apply: scale('weapons.interceptors.hullDamage', 1.3) },
-  { id: 'repairRate', category: 'stat', text: 'REPAIR +30%', apply: scale('utility.repair.hullPerSecond', 1.3) },
-  { id: 'shieldStep', category: 'stat', text: 'SHIELD STEP +25%', apply: add('shields.stepFraction', 0.1, { max: 0.8 }) },
+const faster = (wheelId) => scale(`wheel.secondsPerLapByWheel.${wheelId}`, 1 / 1.1);
 
-  { id: 'sweetSpot', category: 'effect', text: 'PERFECT ZONE +5%', apply: add('weapons.sweetSpotFraction', 0.05, { max: 0.4 }) },
-  { id: 'droneCap', category: 'effect', text: 'DRONE CAP +1', apply: add('weapons.interceptors.maxActive', 1) },
-  { id: 'jamCap', category: 'effect', text: 'JAM CAP +4s', apply: add('utility.disruption.maxDisableSeconds', 4) },
-  { id: 'shieldLasts', category: 'effect', text: 'SHIELD LASTS +33%', apply: scale('shields.decaySecondsPerCharge', 4 / 3) },
-  { id: 'ammoCap', category: 'effect', text: 'AMMO CAP +4', apply: add('player.maxMissileAmmo', 4) },
-  { id: 'salvage', category: 'effect', text: 'SALVAGE +50%', apply: compose(scale('materials.hullDamagePerMaterial', 1 / 1.5), scale('materials.systemDamagePerMaterial', 1 / 1.5)) },
-  { id: 'cheapAmmo', category: 'effect', text: 'AMMO COST -2', apply: add('utility.buildAmmo.materialsPerMissile', -2, { min: 2 }) },
-  { id: 'longDrift', category: 'effect', text: 'DRIFT +5s', apply: add('materials.driftLifeSeconds', 5) },
-  { id: 'hull', category: 'effect', text: 'HULL +10%', apply: scale('player.maxHull', 1.1) },
-  { id: 'missileShield', category: 'effect', text: 'MSL SHIELD +10%', apply: add('shields.maxMissileReduction', 0.1, { max: 0.7 }) },
-  { id: 'repairRamp', category: 'effect', text: 'REPAIR RAMP +50%', apply: scale('utility.repair.rampPerSecond', 1.5) },
+// Text is shown as-is in a small wheel slot: keep it very short.
+const UPGRADE_POOLS = {
+  energy: [
+    { id: 'laserDamage', text: 'LASER +25%', apply: scale('energy.laser.baseDamage', 1.25) },
+    { id: 'railgunDamage', text: 'RAIL +25%', apply: compose(scale('energy.railgun.hullDamage', 1.25), scale('energy.railgun.systemDamage', 1.25)) },
+    { id: 'railgunChance', text: 'RAIL SYS +10%', apply: add('energy.railgun.baseSystemChance', 0.1, { max: 0.9 }) },
+    { id: 'shieldTime', text: 'SHIELD +2s', apply: compose(add('energy.shield.baseSeconds', 2), add('energy.shield.maxSeconds', 2)) },
+    { id: 'shieldStrength', text: 'SHIELD +8%', apply: add('energy.shield.baseLaserReduction', 0.08, { max: 0.8 }) },
+    { id: 'sweetSpot', text: 'PERFECT +5%', apply: add('energy.sweetSpotFraction', 0.05, { max: 0.4 }) },
+    { id: 'speed.energy', text: 'ENERGY DIAL+', apply: faster('energy') },
+    { id: 'speed.main', text: 'COMMAND DIAL+', apply: faster('main') },
+  ],
+  deploy: [
+    { id: 'missileDamage', text: 'MISSILE +25%', apply: scale('deploy.missile.damage', 1.25) },
+    { id: 'droneDamage', text: 'DRONE +30%', apply: scale('deploy.interceptors.hullDamage', 1.3) },
+    { id: 'droneCap', text: 'DRONE CAP +1', apply: add('deploy.interceptors.maxActive', 1) },
+    { id: 'disruptorLife', text: 'DISRUPT +30%', apply: scale('deploy.disruptor.lifeSeconds', 1.3) },
+    { id: 'fastLoad', text: 'LOAD FASTER', apply: scale('deploy.secondsPerExtra', 0.75) },
+    { id: 'ammoCap', text: 'AMMO CAP +4', apply: add('player.maxAmmo', 4) },
+    { id: 'speed.deploy', text: 'DEPLOY DIAL+', apply: faster('deploy') },
+  ],
+  salvage: [
+    { id: 'repairRate', text: 'REPAIR +30%', apply: scale('salvage.repair.hullPerSecond', 1.3) },
+    { id: 'repairRamp', text: 'RAMP +50%', apply: scale('salvage.repair.rampPerSecond', 1.5) },
+    { id: 'salvageYield', text: 'SALVAGE +50%', apply: compose(scale('materials.hullDamagePerMaterial', 1 / 1.5), scale('materials.systemDamagePerMaterial', 1 / 1.5)) },
+    { id: 'cheapAmmo', text: 'AMMO -2 MATS', apply: add('salvage.buildAmmo.materialsPerAmmo', -2, { min: 2 }) },
+    { id: 'longDrift', text: 'DRIFT +5s', apply: add('materials.driftLifeSeconds', 5) },
+    { id: 'hull', text: 'HULL +10%', apply: scale('player.maxHull', 1.1) },
+    { id: 'speed.salvage', text: 'SALVAGE DIAL+', apply: faster('salvage') },
+  ],
+};
 
-  ...SPEED_UPGRADE_WHEELS.map((wheelId) => ({
-    id: `speed.${wheelId}`, category: 'speed', text: `${wheelId.toUpperCase()} DIAL +10%`,
-    apply: scale(`wheel.secondsPerLapByWheel.${wheelId}`, 1 / 1.1),
-  })),
-];
-
-const UPGRADES_BY_ID = Object.fromEntries(UPGRADE_POOL.map((upgrade) => [upgrade.id, upgrade]));
+const UPGRADES_BY_ID = Object.fromEntries(Object.values(UPGRADE_POOLS).flat().map((upgrade) => [upgrade.id, upgrade]));
 
 OCC.upgradeById = function upgradeById(upgradeId) {
   const upgrade = UPGRADES_BY_ID[upgradeId];
@@ -65,47 +72,51 @@ OCC.upgradeById = function upgradeById(upgradeId) {
   return upgrade;
 };
 
-// One offer per category (stat · speed · effect), so later slots are the bigger, rule-changing ones.
-function rollOffers() {
-  return OFFER_CATEGORIES.map((category) => {
-    const options = UPGRADE_POOL.filter((upgrade) => upgrade.category === category);
-    return options[Math.floor(Math.random() * options.length)].id;
-  });
+function rollOffer(menuId) {
+  const pool = UPGRADE_POOLS[menuId];
+  return pool[Math.floor(Math.random() * pool.length)].id;
 }
 
-OCC.createUpgrades = function createUpgrades(upgradeConfig) {
-  return { timer: upgradeConfig.intervalSeconds, ready: 0, offers: rollOffers(), taken: [] };
+OCC.createUpgrades = function createUpgrades() {
+  const meters = {};
+  const offers = {};
+  OCC.SUB_MENUS.forEach((menuId) => {
+    meters[menuId] = 0;
+    offers[menuId] = rollOffer(menuId);
+  });
+  return { meters, offers, taken: [] };
+};
+
+OCC.isUpgradeReady = function isUpgradeReady(upgrades, menuId, upgradeConfig) {
+  return upgrades.meters[menuId] >= upgradeConfig.meterSeconds;
 };
 
 OCC.applyUpgrades = function applyUpgrades(baseConfig, takenIds) {
   return takenIds.reduce((config, upgradeId) => OCC.upgradeById(upgradeId).apply(config), baseConfig);
 };
 
-OCC.updateUpgradeTimer = function updateUpgradeTimer(upgrades, dt, upgradeConfig, events) {
-  const timer = upgrades.timer - dt;
-  if (timer > 0) return { ...upgrades, timer };
-  events.push({ type: 'upgradeReady', readyAfter: upgrades.ready + 1 });
-  return { ...upgrades, timer: timer + upgradeConfig.intervalSeconds, ready: upgrades.ready + 1 };
+// activeMenuId: the sub-menu the dial is in (its meter pauses), or null on COMMAND.
+OCC.updateUpgradeMeters = function updateUpgradeMeters(upgrades, dt, activeMenuId, upgradeConfig, events) {
+  const meters = { ...upgrades.meters };
+  OCC.SUB_MENUS.forEach((menuId) => {
+    if (menuId === activeMenuId || meters[menuId] >= upgradeConfig.meterSeconds) return;
+    meters[menuId] = Math.min(upgradeConfig.meterSeconds, meters[menuId] + dt);
+    if (meters[menuId] >= upgradeConfig.meterSeconds) events.push({ type: 'upgradeReady', menuId, upgradeId: upgrades.offers[menuId] });
+  });
+  return { ...upgrades, meters };
 };
 
-// A full sweep of the Upgrades dial brings the next window sooner.
-OCC.applyUpgradeSweep = function applyUpgradeSweep(state, upgradeConfig) {
-  const timer = Math.max(0.01, state.upgrades.timer - upgradeConfig.sweepBonusSeconds);
-  const event = { type: 'upgradeSweep', secondsCut: state.upgrades.timer - timer, timerAfter: timer };
-  return { state: { ...state, upgrades: { ...state.upgrades, timer } }, events: [event] };
-};
-
-// Takes an offer if a pick is ready. baseConfig is needed to resolve the new max hull for HULL upgrades.
-OCC.takeUpgrade = function takeUpgrade(state, offerIndex, baseConfig) {
+// baseConfig is needed to resolve the new max hull for HULL upgrades (current hull rises by the same amount).
+OCC.takeUpgrade = function takeUpgrade(state, menuId, baseConfig) {
   const { upgrades } = state;
-  const upgradeId = upgrades.offers[offerIndex];
-  if (upgrades.ready <= 0) {
-    return { state, events: [{ type: 'upgradeLocked', upgradeId, secondsLeft: upgrades.timer }], isTaken: false };
-  }
+  const upgradeId = upgrades.offers[menuId];
   const taken = [...upgrades.taken, upgradeId];
   const maxHullBefore = OCC.applyUpgrades(baseConfig, upgrades.taken).player.maxHull;
   const maxHullAfter = OCC.applyUpgrades(baseConfig, taken).player.maxHull;
   const player = { ...state.player, hull: state.player.hull + (maxHullAfter - maxHullBefore) };
-  const next = { ...state, player, upgrades: { ...upgrades, ready: upgrades.ready - 1, taken, offers: rollOffers() } };
-  return { state: next, events: [{ type: 'upgradeTaken', upgradeId, text: OCC.upgradeById(upgradeId).text }], isTaken: true };
+  const next = {
+    ...state, player,
+    upgrades: { taken, meters: { ...upgrades.meters, [menuId]: 0 }, offers: { ...upgrades.offers, [menuId]: rollOffer(menuId) } },
+  };
+  return { state: next, events: [{ type: 'upgradeTaken', menuId, upgradeId, text: OCC.upgradeById(upgradeId).text }] };
 };

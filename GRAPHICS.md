@@ -21,11 +21,12 @@ You can rewrite anything in `js/graphics/` without touching game rules. The one 
 | `layout.js` | Screen positions (720×1280 design space), plus text, bar and color helpers. |
 | `render-frame.js` | Entry point: background, draw order, screen shake, slow-motion tint, title and end screens. |
 | `render-hud.js` | Enemy panel (hull and the three system rows), player panel (materials, ammo, hull, shield bars), message screens. |
-| `render-wheel.js` | Wheel shapes: segments, highlight lift and glow, needle, sweet-spot bands, lap mark, center circle. |
-| `wheel-text.js` | The words on the wheel: slot sub-labels (damage, ammo, levels…) and the center readout. |
-| `render-battle.js` | Missiles, drones, material pickups, plus shots, particles, number pops, flashes and the red tension vignette. |
+| `render-wheel.js` | Wheel shapes: segments (from `OCC.wheelLayout`, which includes the narrow upgrade slot when present), highlight lift and glow, needle, Energy sweet-spot bands, center circle. |
+| `wheel-text.js` | The words on the wheel: slot sub-labels (previewed damage, ammo…) and the center readout (energy, hold progress). |
+| `render-battle.js` | Missiles, drones, disruptors, material pickups, plus shots, particles, number pops, flashes and the red tension vignette. |
 | `effects.js` | Juice state: shake trauma, pops, shots, particles, flashes, punch timers. |
-| `feedback.js` | Maps each game event (`playerFire`, `enemyLaserHit`, `shieldCharged`, `upgradeTaken`…) to sounds and effects. Add new juice here. |
+| `feedback.js` | Maps each game event (`playerFire`, `enemyLaserHit`, `droneShot`…) to sounds and effects. Add new juice here. |
+| `feedback-player.js` | The same, for the player's own actions (`energyCharged`, `shieldRaised`, `deployLaunched`, `upgradeTaken`…). |
 
 ## The view object
 
@@ -33,18 +34,18 @@ You can rewrite anything in `js/graphics/` without touching game rules. The one 
 view.screen             'title' | 'playing' | 'over'
 view.time               seconds since load (real time; use it for pulses and bobbing)
 view.config             effective run config (base + upgrades): damage numbers, timings, canvas size
-view.wheels[wheelId]    { id, slots[], lapSeconds, hasSweetSpots?, hasLapMark?, isSlowMotion? }
-view.nav                { wheelId, position 0..1, lapsPassed, isHolding, isIdleSectionArmed }
+view.wheels[wheelId]    { id, slots[], lapSeconds, hasSweetSpots?, chargesEnergyOnIdleSection? }
+view.nav                { wheelId, position 0..1, isHolding, heldSlot, isIdleSectionArmed }
 view.combat             full game state (see js/game/combat.js createCombat)
-  .player               { hull, ammo, materials, shield{charge}, utility }
+  .player               { hull, ammo, materials, energy, shield (null or {laserReduction, missileReduction, remaining, durationSeconds}), hold }
   .enemy                { hull, exposedId, systems{laser,missile,interceptor}{hp, chargeTimer, offlineTimer, disruptedTimer} }
-  .missiles / .drones / .pickups
-  .upgrades             { ready, timer, offers[], taken[] }
+  .missiles / .drones / .disruptors / .pickups
+  .upgrades             { meters{energy,deploy,salvage}, offers{…}, taken[] }
 view.effects            graphics-owned juice state
 view.displayEnemyHull / view.displayPlayerHull   eased values for the hull bars
 ```
 
-Helpers you can call from graphics, all read-only: `OCC.currentSlotIndex(nav, wheels)`, `OCC.isSystemOnline(system)`, `OCC.isSystemDisrupted(system)`, `OCC.shieldReduction(shield, 'laser'|'missile', config.shields)`, `OCC.upgradeById(id).text`, `OCC.dronePosition(combat, id)`, `OCC.missilePosition(missile)`, `OCC.formatNumber(n)`.
+Helpers you can call from graphics, all read-only: `OCC.wheelLayout(wheel, combat, config)` + `OCC.segmentAt(layout, position)`, `OCC.isSystemOnline(system)`, `OCC.isSystemDisrupted(system)`, `OCC.shieldReduction(shield, 'laser'|'missile')`, `OCC.laserDamageFor(energy, config.energy)`, `OCC.deployCountFor(...)`, `OCC.disruptorPosition(d)`, `OCC.upgradeById(id).text`, `OCC.dronePosition(combat, id)`, `OCC.missilePosition(missile)`, `OCC.formatNumber(n)`.
 
 ## Positions
 

@@ -5,42 +5,51 @@ OCC.CONFIG = {
   canvas: { width: 720, height: 1280 },
 
   wheel: {
-    // Seconds for the dial to make one full lap, per wheel. Lower = faster.
-    // Equal lap time = equal angular speed on every wheel. Upgrades will change these (one-way).
-    secondsPerLapByWheel: { main: 3.6, weapons: 3.6, utility: 3.6, upgrades: 3.6 },
+    // Seconds for the dial to make one full lap, per wheel. Lower = faster. Upgrades make these faster (one-way).
+    secondsPerLapByWheel: { main: 3.6, energy: 3.6, deploy: 3.6, salvage: 3.6 },
     // Dial holds still this long after a selection so the choice reads before it moves on.
     selectHoldSeconds: 0.2,
+    // Width of an upgrade offer slot relative to a normal slot ("not full size").
+    upgradeSlotWeight: 0.45,
   },
 
   player: {
     maxHull: 60000,
-    startingMissileAmmo: 8,
-    maxMissileAmmo: 12,
+    // One ordnance pool shared by missiles, interceptors and disruptors; built in Salvage → Ammo.
+    startingAmmo: 8,
+    maxAmmo: 12,
   },
 
-  weapons: {
-    // Fraction at the END of each weapon slot that counts as a perfect hit.
+  // Energy: each untouched COMMAND section stores 1 energy; any Energy action spends all of it.
+  // Bonuses follow curve(e) = 1 - (1 - stepFraction)^e, which rises fast at first and never reaches 1.
+  energy: {
+    // Fraction at the END of each Energy slot that counts as a perfect tap (spends energy as if doubled).
     sweetSpotFraction: 0.15,
-    sweetSpotMultiplier: 2,
-    laser: { hullDamage: 12000 },
-    railgun: { damage: 40000, systemShare: 0.75 },
+    perfectEnergyMultiplier: 2,
+    laser: { baseDamage: 12000, maxBonusMultiplier: 3, stepFraction: 0.3 },
+    railgun: { hullDamage: 25000, systemDamage: 50000, baseSystemChance: 0.25, maxSystemChance: 0.95, stepFraction: 0.35 },
+    shield: {
+      baseLaserReduction: 0.3, maxLaserReduction: 0.85,
+      // Missile reduction = laser reduction × this (shields are weak against missiles).
+      missileShare: 0.4,
+      baseSeconds: 3, maxSeconds: 12,
+      stepFraction: 0.35,
+    },
+  },
+
+  // Deploy: hold to load more, release to launch. Each item costs 1 ammo.
+  deploy: {
+    secondsPerExtra: 0.5,
+    maxPerDeploy: 6,
     missile: { damage: 50000, systemShare: 0.5, flightSeconds: 1.6 },
-    interceptors: { deployCount: 1, maxActive: 4, fireIntervalSeconds: 1.0, hullDamage: 2500 },
+    interceptors: { maxActive: 4, fireIntervalSeconds: 1.0, hullDamage: 2500 },
+    disruptor: { flightSeconds: 1.2, lifeSeconds: 10 },
   },
 
-  // Shields charge while you leave the COMMAND dial alone (see game/shields.js).
-  shields: {
-    // Strength approaches these maxima but never reaches them.
-    maxLaserReduction: 0.85,
-    maxMissileReduction: 0.35,
-    // Each charge (one untouched COMMAND section) closes this fraction of the remaining gap: 1st 40% of max, 2nd 64%, 3rd 78%...
-    stepFraction: 0.4,
-    // One charge drains away every this many seconds.
-    decaySecondsPerCharge: 6,
-  },
-
-  // Utility wheel: hold to use. The dial freezes on the slot while held; release returns to COMMAND.
-  utility: {
+  // Salvage: hold to use. The dial freezes on the slot while held; release returns to COMMAND.
+  salvage: {
+    collect: { pullSpeed: 900, pullAcceleration: 2400, pickupRadius: 40 },
+    buildAmmo: { secondsPerAmmo: 1.2, materialsPerAmmo: 8 },
     repair: {
       hullPerSecond: 2500,
       // Repair rate ramps up the longer you hold: × (1 + rampPerSecond × held), capped.
@@ -49,17 +58,11 @@ OCC.CONFIG = {
       materialsPerSecond: 4,
       noMaterialsRateFraction: 0.2,
     },
-    buildAmmo: { secondsPerMissile: 1.2, materialsPerMissile: 8 },
-    collect: { pullSpeed: 900, pullAcceleration: 2400, pickupRadius: 40 },
-    disruption: { disableSecondsPerChargeSecond: 2.5, maxDisableSeconds: 12 },
   },
 
+  // Each sub-menu's upgrade meter fills while you're not in that menu; full = a small offer slot appears there.
   upgrades: {
-    intervalSeconds: 30,
-    // Each full lap of the Upgrades dial cuts this much off the wait for the next pick.
-    sweepBonusSeconds: 5,
-    // Fight speed while the Upgrades wheel is open (the dial itself runs at normal speed).
-    slowMotionFactor: 0.5,
+    meterSeconds: 30,
   },
 
   materials: {
@@ -90,7 +93,7 @@ OCC.CONFIG = {
   feel: {
     lowCountdownSeconds: 3,
     shotTravelSeconds: 0.18,
-    shakeByWeapon: { laser: 0.12, railgun: 0.3, missile: 0.4, interceptors: 0.08 },
+    shakeByWeapon: { laser: 0.12, railgun: 0.3, missile: 0.4, interceptors: 0.08, disruptor: 0.1 },
     shakeOnPlayerHit: 0.7,
     shakeOnSmallHit: 0.2,
     restartLockSeconds: 1.2,

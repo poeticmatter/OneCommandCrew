@@ -41,12 +41,22 @@ for (let frame = 0; frame < frames; frame++) {
   now += 16.7;
   frameCallback(now);
   if (frame === releaseAt) key('keyup');
-  // Alternate 5 s of random tapping with 8 s of idling, so idle sections (shields) get exercised too.
-  const isIdleStretch = frame % 780 >= 300;
-  if (frame % 37 === 0 && !isIdleStretch) {
+  // Each 13 s cycle: 5 s of fast random taps, 4 s of slow taps (reaches late slots), 4 s idle (stores energy).
+  const cyclePhase = frame % 780;
+  const pressChance = cyclePhase < 300 ? 1 / 37 : (cyclePhase < 540 ? 1 / 200 : 0);
+  if (releaseAt < frame && Math.random() < pressChance) {
     key('keydown');
     releaseAt = frame + Math.floor(Math.random() * 30);
   }
 }
 if (process.argv.includes('--print-log')) console.log(logs[0] || '(no run finished)');
+// Which code paths the random play reached, across every finished run.
+const COVERAGE_MARKERS = {
+  laser: 'LASER →', railgun: 'RAILGUN →', shield: 'SHIELD up', perfect: ' PERFECT', missile: '× MISSILE',
+  drones: '× INTERCEPTORS', disruptorLatched: 'disruptor jams', collect: 'release COLLECT', ammo: 'release BUILDAMMO',
+  repair: 'release REPAIR', upgrade: 'UPGRADE (', energy: 'energy +1',
+};
+const allLogs = logs.join('\n');
+const coverage = Object.entries(COVERAGE_MARKERS).map(([name, marker]) => `${name}:${allLogs.split(marker).length - 1}`);
 console.log(`smoke ok: ${scripts.length} scripts, ${frames} frames, ${logs.length} runs finished`);
+console.log(`coverage ${coverage.join(' ')}`);

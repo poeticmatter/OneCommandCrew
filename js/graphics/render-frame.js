@@ -13,11 +13,10 @@ function drawTitleScreen(ctx, view) {
     title: 'ONE COMMAND CREW', subtitle: 'One button. Think fast.',
     lines: [
       'Tap when the dial is on what you want.',
-      'WEAPONS: tap at the very end of a slot for ×2.',
-      'Let COMMAND pass a whole section untouched: shield up.',
-      'UTILITY: hold. Release to finish.',
-      'UPGRADES: time slows. A pick every 30s.',
-      'Every action returns you to COMMAND.',
+      'Let COMMAND pass whole sections untouched: ⚡ energy.',
+      'ENERGY spends it all — tap at the end of a slot for ×2.',
+      'DEPLOY and SALVAGE: hold, release to finish.',
+      'Upgrades appear in menus you leave alone.',
     ],
     color: OCC.THEME.palette.text, time: view.time,
   });
@@ -36,13 +35,6 @@ function drawEndScreen(ctx, view) {
   });
 }
 
-// Cool blue wash while the fight runs in slow motion (Upgrades wheel open).
-function drawSlowMotionTint(ctx, view) {
-  if (!view.wheels[view.nav.wheelId].isSlowMotion) return;
-  ctx.fillStyle = 'rgba(120,140,255,0.08)';
-  ctx.fillRect(0, 0, view.config.canvas.width, view.config.canvas.height);
-}
-
 OCC.renderFrame = function renderFrame(ctx, view) {
   const size = view.config.canvas;
   ctx.fillStyle = OCC.THEME.palette.background;
@@ -54,7 +46,6 @@ OCC.renderFrame = function renderFrame(ctx, view) {
   OCC.drawWheel(ctx, view);
   OCC.drawUnits(ctx, view);
   OCC.drawOverlayEffects(ctx, view, size);
-  drawSlowMotionTint(ctx, view);
   ctx.restore();
   if (view.screen === 'title') drawTitleScreen(ctx, view);
   if (view.screen === 'over') drawEndScreen(ctx, view);

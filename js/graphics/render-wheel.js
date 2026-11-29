@@ -1,5 +1,5 @@
 // Draws the active wheel: ring segments, current-slot highlight, the continuous dial needle,
-// weapon sweet spots, the lap mark, and the center readout (text comes from wheel-text.js).
+// Energy sweet spots, and the center readout (text comes from wheel-text.js).
 window.OCC = window.OCC || {};
 
 const SEGMENT_GAP_RADIANS = 0.03;
@@ -28,34 +28,30 @@ function slotRadii(view, isHighlighted) {
   return { outerRadius: layout.wheelOuterRadius + lift, innerRadius: layout.wheelInnerRadius + lift * 0.4 };
 }
 
-function slotColors(slot, color, isHighlighted, view) {
+function slotColors(color, isHighlighted) {
   const palette = OCC.THEME.palette;
-  const isLockedOffer = slot.kind === 'upgrade' && view.combat.upgrades.ready === 0;
-  if (slot.kind === 'disabled') return palette.disabledSlot;
-  if (isHighlighted && !isLockedOffer) return { fill: color, stroke: palette.white, text: palette.ink };
-  const dimAmount = isLockedOffer ? 0.86 : 0.78;
-  return { fill: OCC.dimColor(color, dimAmount), stroke: OCC.dimColor(color, isHighlighted ? 0 : 0.35), text: OCC.dimColor(palette.white, isHighlighted ? 0 : 0.25) };
+  if (isHighlighted) return { fill: color, stroke: palette.white, text: palette.ink };
+  return { fill: OCC.dimColor(color, 0.78), stroke: OCC.dimColor(color, 0.35), text: OCC.dimColor(palette.white, 0.25) };
 }
 
-function drawSweetSpot(ctx, slotIndex, slotCount, radii, view, isHighlighted) {
+function drawSweetSpot(ctx, segment, radii, view, isHighlighted) {
   const { x, y } = view.layout.wheelCenter;
-  const slotEnd = (slotIndex + 1) / slotCount;
-  const sweetStart = slotEnd - view.config.weapons.sweetSpotFraction / slotCount;
+  const sweetStart = segment.end - view.config.energy.sweetSpotFraction * (segment.end - segment.start);
   ctx.beginPath();
-  ctx.arc(x, y, radii.outerRadius + 8, angleAt(sweetStart), angleAt(slotEnd) - SEGMENT_GAP_RADIANS);
+  ctx.arc(x, y, radii.outerRadius + 8, angleAt(sweetStart), angleAt(segment.end) - SEGMENT_GAP_RADIANS);
   ctx.strokeStyle = isHighlighted ? OCC.THEME.palette.white : 'rgba(255,255,255,0.45)';
   ctx.lineWidth = 12;
   ctx.stroke();
 }
 
-function drawSlot(ctx, wheel, slotIndex, view, isHighlighted) {
-  const slot = wheel.slots[slotIndex];
-  const slotCount = wheel.slots.length;
+function drawSlot(ctx, wheel, segment, view, isHighlighted) {
+  const { slot } = segment;
   const style = OCC.slotStyle(wheel.id, slot);
+  const isUpgrade = slot.kind === 'upgrade';
   const radii = slotRadii(view, isHighlighted);
-  const colors = slotColors(slot, style.color, isHighlighted, view);
-  const startAngle = angleAt(slotIndex / slotCount) + SEGMENT_GAP_RADIANS;
-  const endAngle = angleAt((slotIndex + 1) / slotCount) - SEGMENT_GAP_RADIANS;
+  const colors = slotColors(style.color, isHighlighted);
+  const startAngle = angleAt(segment.start) + SEGMENT_GAP_RADIANS;
+  const endAngle = angleAt(segment.end) - SEGMENT_GAP_RADIANS;
 
   if (isHighlighted) {
     ctx.shadowColor = style.color;
@@ -63,14 +59,15 @@ function drawSlot(ctx, wheel, slotIndex, view, isHighlighted) {
   }
   drawSegment(ctx, { startAngle, endAngle, ...radii, fill: colors.fill, stroke: colors.stroke });
   ctx.shadowBlur = 0;
-  if (wheel.hasSweetSpots) drawSweetSpot(ctx, slotIndex, slotCount, radii, view, isHighlighted);
+  if (wheel.hasSweetSpots && slot.kind === 'energy') drawSweetSpot(ctx, segment, radii, view, isHighlighted);
 
   const midAngle = (startAngle + endAngle) / 2;
   const labelRadius = (radii.innerRadius + radii.outerRadius) / 2;
   const labelX = view.layout.wheelCenter.x + Math.cos(midAngle) * labelRadius;
   const labelY = view.layout.wheelCenter.y + Math.sin(midAngle) * labelRadius;
   const label = OCC.slotLabel(slot, view);
-  const labelSize = (isHighlighted ? 28 : 23) * (label.length > 11 ? 0.75 : 1);
+  // Upgrade slots are narrow: smaller text, and the offer text sits under a small "UPGRADE" tag.
+  const labelSize = (isHighlighted ? 28 : 23) * (label.length > 9 || isUpgrade ? 0.7 : 1);
   OCC.drawText(ctx, label, labelX, labelY - 14, { size: labelSize, color: colors.text });
   const subLabel = OCC.slotSubLabel(slot, view);
   if (subLabel) OCC.drawText(ctx, subLabel, labelX, labelY + 17, { size: isHighlighted ? 23 : 20, color: colors.text, weight: 700 });
@@ -94,18 +91,6 @@ function drawNeedle(ctx, view) {
   ctx.fill();
 }
 
-function drawLapMark(ctx, wheel, view) {
-  const { x, y } = view.layout.wheelCenter;
-  const top = y - view.layout.wheelOuterRadius - view.layout.highlightLift - 40;
-  ctx.fillStyle = OCC.wheelStyle(wheel.id).color;
-  ctx.beginPath();
-  ctx.moveTo(x, top + 26);
-  ctx.lineTo(x - 14, top);
-  ctx.lineTo(x + 14, top);
-  ctx.closePath();
-  ctx.fill();
-}
-
 function drawCenter(ctx, wheel, view) {
   const { layout, effects, nav } = view;
   const { x, y } = layout.wheelCenter;
@@ -121,7 +106,7 @@ function drawCenter(ctx, wheel, view) {
   ctx.stroke();
 
   const readout = OCC.centerReadout(wheel, view);
-  const color = readout.isLive ? OCC.slotStyle(wheel.id, OCC.currentSlot(nav, view.wheels)).color : wheelColor;
+  const color = readout.isLive ? OCC.slotStyle(wheel.id, nav.heldSlot).color : wheelColor;
   if (readout.progress !== undefined) {
     ctx.beginPath();
     ctx.arc(x, y, radius, TOP_ANGLE, TOP_ANGLE + Math.min(1, readout.progress) * Math.PI * 2);
@@ -144,13 +129,13 @@ function drawCenter(ctx, wheel, view) {
 
 OCC.drawWheel = function drawWheel(ctx, view) {
   const wheel = view.wheels[view.nav.wheelId];
-  const currentIndex = OCC.currentSlotIndex(view.nav, view.wheels);
-  wheel.slots.forEach((slot, slotIndex) => {
-    if (slotIndex !== currentIndex) drawSlot(ctx, wheel, slotIndex, view, false);
+  const layout = OCC.wheelLayout(wheel, view.combat, view.config);
+  const current = OCC.segmentAt(layout, view.nav.position);
+  layout.forEach((segment) => {
+    if (segment !== current) drawSlot(ctx, wheel, segment, view, false);
   });
   // Current slot last so its glow and lift sit on top of its neighbors.
-  drawSlot(ctx, wheel, currentIndex, view, true);
-  if (wheel.hasLapMark) drawLapMark(ctx, wheel, view);
+  drawSlot(ctx, wheel, current, view, true);
   drawCenter(ctx, wheel, view);
   drawNeedle(ctx, view);
 };

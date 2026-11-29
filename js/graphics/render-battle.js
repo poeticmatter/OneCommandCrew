@@ -23,7 +23,7 @@ function drawMissile(ctx, missile) {
   ctx.moveTo(position.x, position.y);
   ctx.lineTo(position.x, position.y - direction * 46);
   ctx.stroke();
-  ctx.fillStyle = missile.owner === 'player' ? (missile.isSweetSpot ? OCC.THEME.units.perfectMissile : OCC.THEME.units.playerMissile) : OCC.THEME.units.enemy;
+  ctx.fillStyle = missile.owner === 'player' ? OCC.THEME.units.playerMissile : OCC.THEME.units.enemy;
   ctx.beginPath();
   ctx.arc(position.x, position.y, 9, 0, Math.PI * 2);
   ctx.fill();
@@ -53,7 +53,20 @@ function drawPickup(ctx, pickup, view) {
   ctx.globalAlpha = 1;
 }
 
+// Disruptors: a pulsing ring in flight; once latched, a ring that shrinks as it wears out.
+function drawDisruptor(ctx, disruptor, view) {
+  const position = OCC.disruptorPosition(disruptor);
+  const lifeFraction = disruptor.life / disruptor.lifeSeconds;
+  const radius = disruptor.systemId ? 6 + 10 * lifeFraction : 10 + Math.sin(view.time * 20) * 2;
+  ctx.strokeStyle = OCC.THEME.units.disruptor;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(position.x, position.y, radius, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
 OCC.drawUnits = function drawUnits(ctx, view) {
+  view.combat.disruptors.forEach((disruptor) => drawDisruptor(ctx, disruptor, view));
   view.combat.pickups.forEach((pickup) => drawPickup(ctx, pickup, view));
   view.combat.missiles.forEach((missile) => drawMissile(ctx, missile));
   view.combat.drones.forEach((drone) => drawDrone(ctx, OCC.dronePosition(view.combat, drone.id), drone.owner, view.time));

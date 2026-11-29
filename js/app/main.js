@@ -62,29 +62,25 @@ window.OCC = window.OCC || {};
     OCC.playCombatFeedback(result.events, game, previousCombat);
   }
 
+  function currentLayout() {
+    return OCC.wheelLayout(game.wheels[game.nav.wheelId], game.combat, game.config);
+  }
+
   function pickUpgrade(action) {
-    const result = OCC.takeUpgrade(game.combat, action.offerIndex, baseConfig);
-    applyCombatResult(result);
-    if (!result.isTaken) return;
+    applyCombatResult(OCC.takeUpgrade(game.combat, action.menuId, baseConfig));
     setRunConfig(OCC.applyUpgrades(baseConfig, game.combat.upgrades.taken));
-    game.nav = OCC.returnToMainWheel(game.nav, game.config);
   }
 
   function performAction(action) {
-    if (action.kind === 'fire') return applyCombatResult(OCC.applyFire(game.combat, action.weaponId, action.isSweetSpot, game.config));
-    if (action.kind === 'hold') return applyCombatResult(OCC.startUtility(game.combat, action.utilityId));
+    if (action.kind === 'energy') return applyCombatResult(OCC.applyEnergyAction(game.combat, action.actionId, action.isSweetSpot, game.config));
+    if (action.kind === 'hold') return applyCombatResult(OCC.startHold(game.combat, action));
     if (action.kind === 'upgrade') return pickUpgrade(action);
     if (action.kind === 'enter') return recordEntries([{ type: 'enter', wheelId: action.target }]);
-    if (action.kind === 'back') return recordEntries([{ type: 'back' }]);
     throw new Error(`Unhandled wheel action "${action.kind}"`);
   }
 
   function pressDuringPlay() {
-    const { nav, action } = OCC.selectSlot(game.nav, game.wheels, game.config);
-    if (action.kind === 'disabled') {
-      game.sfx.dud();
-      return;
-    }
+    const { nav, action } = OCC.selectSlot(game.nav, game.wheels[game.nav.wheelId], currentLayout(), game.config);
     game.nav = nav;
     game.effects.slotPunch = 1;
     game.effects.wheelPunch = 1;
@@ -103,41 +99,30 @@ window.OCC = window.OCC || {};
 
   function onRelease() {
     if (game.screen !== 'playing' || !game.nav.isHolding) return;
-    game.nav = OCC.releaseHold(game.nav, game.wheels, game.config).nav;
+    game.nav = OCC.releaseHold(game.nav, game.config).nav;
     game.effects.wheelPunch = 1;
-    applyCombatResult(OCC.endUtility(game.combat, game.config));
+    applyCombatResult(OCC.endHold(game.combat, game.config));
   }
 
-  function onDialEvents(events) {
-    if (events.includes('idleSection')) applyCombatResult(OCC.applyIdleSection(game.combat, game.config));
-    if (events.includes('lap') && game.nav.wheelId === OCC.UPGRADES_WHEEL) {
-      applyCombatResult(OCC.applyUpgradeSweep(game.combat, game.config.upgrades));
-    }
+  function activeMenuId() {
+    return OCC.SUB_MENUS.includes(game.nav.wheelId) ? game.nav.wheelId : null;
   }
 
-  function isSlowMotion() {
-    return Boolean(game.wheels[game.nav.wheelId].isSlowMotion);
-  }
-
-  // The dial always runs in real time; the fight (and its effects) slow down inside Upgrades.
-  function updatePlaying(realDt) {
-    const fightDt = realDt * (isSlowMotion() ? game.config.upgrades.slowMotionFactor : 1);
+  function updatePlaying(dt) {
     if (!game.combat.outcome) {
-      const navResult = OCC.updateNav(game.nav, game.wheels, realDt);
+      const navResult = OCC.updateNav(game.nav, game.wheels[game.nav.wheelId], currentLayout(), dt);
       game.nav = navResult.nav;
-      onDialEvents(navResult.events);
+      if (navResult.events.includes('idleSection')) applyCombatResult(OCC.applyIdleSection(game.combat));
       OCC.playNavFeedback(navResult.events, game);
     }
-    applyCombatResult(OCC.updateCombat(game.combat, fightDt, game.config));
-    if (game.combat.outcome) {
-      game.endDelay += realDt;
-      if (game.endDelay >= END_SCREEN_DELAY_SECONDS) {
-        game.screen = 'over';
-        game.screenTimer = 0;
-        showRunLog();
-      }
+    applyCombatResult(OCC.updateCombat(game.combat, dt, game.config, { activeMenuId: activeMenuId() }));
+    if (!game.combat.outcome) return;
+    game.endDelay += dt;
+    if (game.endDelay >= END_SCREEN_DELAY_SECONDS) {
+      game.screen = 'over';
+      game.screenTimer = 0;
+      showRunLog();
     }
-    return fightDt;
   }
 
   function approach(current, target, dt) {
@@ -147,8 +132,8 @@ window.OCC = window.OCC || {};
   function update(realDt) {
     game.time += realDt;
     game.screenTimer += realDt;
-    const fightDt = game.screen === 'playing' ? updatePlaying(realDt) : realDt;
-    OCC.updateEffects(game.effects, fightDt);
+    if (game.screen === 'playing') updatePlaying(realDt);
+    OCC.updateEffects(game.effects, realDt);
     game.displayEnemyHull = approach(game.displayEnemyHull, game.displayEnemyHullTarget, realDt);
     game.displayPlayerHull = approach(game.displayPlayerHull, game.displayPlayerHullTarget, realDt);
   }

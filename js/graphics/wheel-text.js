@@ -1,75 +1,79 @@
 // Text shown on wheel slots and in the wheel center, derived from game state (read-only).
 window.OCC = window.OCC || {};
 
-function weaponSubLabel(slot, view) {
+// Energy slots preview what a tap would do right now with the stored energy (non-perfect).
+function energySubLabel(slot, view) {
   const { config, combat } = view;
-  const weapons = config.weapons;
-  if (slot.weaponId === 'laser') return OCC.formatNumber(weapons.laser.hullDamage);
-  if (slot.weaponId === 'railgun') return OCC.formatNumber(weapons.railgun.damage);
-  if (slot.weaponId === 'missile') return `${OCC.formatNumber(weapons.missile.damage)} ×${combat.player.ammo}`;
-  const activeCount = combat.drones.filter((drone) => drone.owner === 'player').length;
-  return `drones ${activeCount}/${weapons.interceptors.maxActive}`;
+  const energy = combat.player.energy;
+  if (slot.actionId === 'laser') return OCC.formatNumber(OCC.laserDamageFor(energy, config.energy));
+  if (slot.actionId === 'railgun') return `sys ${Math.round(OCC.railgunSystemChanceFor(energy, config.energy) * 100)}%`;
+  const shield = OCC.shieldFor(energy, config.energy);
+  return `${Math.round(shield.laserReduction * 100)}% ${shield.durationSeconds.toFixed(0)}s`;
 }
 
-function utilitySubLabel(slot, view) {
+function holdSubLabel(slot, view) {
   const { config, combat } = view;
-  if (slot.utilityId === 'repair') {
-    return combat.player.materials >= 1 ? 'uses mats' : `${Math.round(config.utility.repair.noMaterialsRateFraction * 100)}% no mats`;
+  if (slot.holdKind === 'deploy') {
+    if (slot.itemId === 'interceptors') {
+      const active = combat.drones.filter((drone) => drone.owner === 'player').length;
+      return `${active}/${config.deploy.interceptors.maxActive} out`;
+    }
+    return `ammo ${combat.player.ammo}`;
   }
-  if (slot.utilityId === 'buildAmmo') return `${config.utility.buildAmmo.materialsPerMissile} mats/msl`;
-  if (slot.utilityId === 'collect') return `${combat.pickups.length} on screen`;
-  return 'longer = longer';
+  if (slot.utilityId === 'repair') {
+    return combat.player.materials >= 1 ? 'uses mats' : `${Math.round(config.salvage.repair.noMaterialsRateFraction * 100)}% no mats`;
+  }
+  if (slot.utilityId === 'buildAmmo') return `${config.salvage.buildAmmo.materialsPerAmmo} mats each`;
+  return `${combat.pickups.length} on screen`;
 }
 
-function upgradesStatus(upgrades) {
-  return upgrades.ready > 0 ? `READY ×${upgrades.ready}` : `${Math.ceil(upgrades.timer)}s`;
+function isUpgradeReadyIn(menuId, view) {
+  return OCC.isUpgradeReady(view.combat.upgrades, menuId, view.config.upgrades);
 }
 
-// Main label: theme label, except upgrade offers show the offer's own text.
+// Main label: theme label, except upgrade slots show the offer's own text.
 OCC.slotLabel = function slotLabel(slot, view) {
-  if (slot.kind === 'upgrade') return OCC.upgradeById(view.combat.upgrades.offers[slot.offerIndex]).text;
+  if (slot.kind === 'upgrade') return OCC.upgradeById(view.combat.upgrades.offers[slot.menuId]).text;
   return OCC.slotStyle(view.nav.wheelId, slot).label;
 };
 
 OCC.slotSubLabel = function slotSubLabel(slot, view) {
-  if (slot.kind === 'fire') return weaponSubLabel(slot, view);
-  if (slot.kind === 'hold') return utilitySubLabel(slot, view);
-  if (slot.kind === 'upgrade') return view.combat.upgrades.ready > 0 ? 'take' : 'locked';
-  if (slot.kind === 'enter' && slot.target === OCC.UPGRADES_WHEEL) return upgradesStatus(view.combat.upgrades);
+  if (slot.kind === 'energy') return energySubLabel(slot, view);
+  if (slot.kind === 'hold') return holdSubLabel(slot, view);
+  if (slot.kind === 'upgrade') return 'UPGRADE';
+  if (slot.kind === 'enter') return isUpgradeReadyIn(slot.target, view) ? 'UPGRADE!' : '';
   return '';
 };
 
-function holdReadout(utility, view) {
+function holdReadout(hold, view) {
   const { config, combat } = view;
-  if (utility.activeId === 'repair') return { big: `+${OCC.formatNumber(utility.repaired)}`, small: 'repairing' };
-  if (utility.activeId === 'buildAmmo') {
-    const isFull = combat.player.ammo >= config.player.maxMissileAmmo;
-    const isStalled = combat.player.materials < 1;
-    const small = isFull ? 'ammo full' : (isStalled ? 'no materials' : 'building');
-    return { big: `×${combat.player.ammo}`, small, progress: utility.ammoProgress };
+  if (hold.holdKind === 'deploy') {
+    const count = OCC.deployCountFor(combat, hold.id, hold.heldSeconds, config);
+    const loaded = 1 + Math.floor(hold.heldSeconds / config.deploy.secondsPerExtra);
+    const isCapped = count < loaded || count >= config.deploy.maxPerDeploy;
+    const loadProgress = (hold.heldSeconds % config.deploy.secondsPerExtra) / config.deploy.secondsPerExtra;
+    return { big: `×${count}`, small: count === 0 ? 'nothing to launch' : 'release to launch', progress: isCapped ? 1 : loadProgress };
   }
-  if (utility.activeId === 'collect') return { big: `+${utility.collected}`, small: 'tractor beam' };
-  const charge = utility.heldSeconds;
-  const disruptionConfig = config.utility.disruption;
-  const duration = Math.min(disruptionConfig.maxDisableSeconds, charge * disruptionConfig.disableSecondsPerChargeSecond);
-  return { big: `${duration.toFixed(1)}s`, small: 'release to fire', progress: duration / disruptionConfig.maxDisableSeconds };
+  if (hold.id === 'repair') return { big: `+${OCC.formatNumber(hold.repaired)}`, small: 'repairing' };
+  if (hold.id === 'buildAmmo') {
+    const isFull = combat.player.ammo >= config.player.maxAmmo;
+    const small = isFull ? 'ammo full' : (combat.player.materials < 1 ? 'no materials' : 'building');
+    return { big: `×${combat.player.ammo}`, small, progress: hold.ammoProgress };
+  }
+  return { big: `+${hold.collected}`, small: 'tractor beam' };
 }
 
 // What the wheel center says. progress (0..1) draws a ring when present.
 OCC.centerReadout = function centerReadout(wheel, view) {
   const style = OCC.wheelStyle(wheel.id);
-  const { utility } = view.combat.player;
-  if (view.nav.isHolding && utility) return { ...holdReadout(utility, view), isLive: true };
-  if (wheel.chargesShieldOnIdleSection) {
-    const reduction = OCC.shieldReduction(view.combat.player.shield, 'laser', view.config.shields);
+  const { hold } = view.combat.player;
+  if (view.nav.isHolding && hold) return { ...holdReadout(hold, view), isLive: true };
+  if (wheel.chargesEnergyOnIdleSection) {
     // The ring fills while an untouched section is under way; a tap empties it.
-    const slotCount = wheel.slots.length;
-    const progress = view.nav.isIdleSectionArmed ? OCC.positionInSlot(view.nav.position, slotCount) : 0;
-    return { big: `${Math.round(reduction * 100)}%`, small: style.hint, bigSize: 44, progress };
+    const segment = OCC.segmentAt(OCC.wheelLayout(wheel, view.combat, view.config), view.nav.position);
+    const progress = view.nav.isIdleSectionArmed ? OCC.positionInSegment(segment, view.nav.position) : 0;
+    return { big: `⚡${view.combat.player.energy}`, small: style.hint, bigSize: 44, progress };
   }
-  if (wheel.id === OCC.UPGRADES_WHEEL) {
-    const { upgrades } = view.combat;
-    return { big: upgradesStatus(upgrades), small: upgrades.ready > 0 ? style.hint : 'lap = sooner', bigSize: 34 };
-  }
+  if (wheel.id === OCC.ENERGY_WHEEL) return { big: `⚡${view.combat.player.energy}`, small: style.hint, bigSize: 40 };
   return { title: style.title, small: style.hint };
 };

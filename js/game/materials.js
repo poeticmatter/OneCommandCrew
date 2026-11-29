@@ -1,4 +1,4 @@
-// Collectable materials: spawned from hits and wrecks, drift away unless tractored in by Utility → Collect.
+// Collectable materials: spawned from hits and wrecks, drift away unless tractored in by Salvage → Collect.
 window.OCC = window.OCC || {};
 
 const MAX_CHUNKS_PER_DROP = 6;
@@ -58,7 +58,7 @@ function isGone(pickup, lifeSeconds, canvas) {
 // isCollecting: Utility → Collect is being held. Emits aggregated 'materialsCollected' / 'materialsLost'.
 OCC.updatePickups = function updatePickups(state, dt, { isCollecting }, config, events) {
   const target = OCC.WORLD.playerShip;
-  const collectConfig = config.utility.collect;
+  const collectConfig = config.salvage.collect;
   let collected = 0;
   let lost = 0;
   const pickups = [];
