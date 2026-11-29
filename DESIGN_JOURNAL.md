@@ -730,3 +730,20 @@ Exact times for these were not recorded; they happened before the build started 
   - Upgrades reworked: SHIELD +2s → SHIELD POOL +25% (pool and capacity); SHIELD +8% → SHIELD +10% (full-pool strength, max 90%).
 - **By:** CLAUDE
 - **Notes:** Also fixed two run-log display bugs (raw fractional energy; "1:60.0" clock).
+
+### 2026-11-29 22:12 — [DEV] — Hold wheels auto-release when they run out
+- **Decision:** In the press-and-hold wheels, running out of ammo/materials automatically releases and pops you out.
+- **By:** HUMAN
+- **Notes:** UX tuning.
+
+### 2026-11-29 22:12 — [DESIGN] — Repair needs materials
+- **Decision:** Repair no longer works without materials (the 20%-without-materials rule is removed); running dry auto-releases.
+- **By:** HUMAN-CHOSE
+- **Options considered:** release, keep the 20% rule on re-hold / keep going at 20% / **release and drop the 20% (chosen)**
+- **Notes:**
+
+### 2026-11-29 22:12 — [DEV] — Other auto-release cases
+- **Decision:** Holds also auto-release on: ammo full (Salvage → Ammo), hull full (Repair), drone slots full (Deploy → Interceptors), and the per-release Deploy max loaded.
+- **By:** HUMAN-CHOSE
+- **Options considered:** **ammo full / hull full / drone slots full / deploy max reached (all chosen)**
+- **Notes:** Deploy releases (and launches) the moment the last possible item is loaded. A Deploy hold with 0 ammo releases immediately ("NO AMMO"). The reason pops in the wheel center and is logged (CLAUDE presentation).

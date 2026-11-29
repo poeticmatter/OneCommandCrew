@@ -49,6 +49,7 @@ const ENTRY_FORMATTERS = {
   laserSweep: (entry) => `  laser sweeps an enemy ${entry.targetKind}`,
   droneLost: (entry) => `your drone destroyed by enemy ${entry.cause}`,
   holdStart: (entry) => `HOLD ${entry.id.toUpperCase()}`,
+  autoRelease: (entry) => `auto-release ${entry.id.toUpperCase()}: ${entry.reason}`,
   holdEnd: (entry) => `release ${entry.id.toUpperCase()} after ${entry.heldSeconds.toFixed(1)}s${entry.holdKind === 'salvage' ? `: ${SALVAGE_RESULTS[entry.id](entry)}` : ''}`,
   deployLaunched: (entry) => `  DEPLOY ${entry.count} × ${entry.itemId.toUpperCase()}, ammo left ${entry.ammoAfter}`,
   fireFailed: (entry) => `  ${entry.weaponId.toUpperCase()} failed: ${entry.reason}`,

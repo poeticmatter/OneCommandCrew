@@ -217,11 +217,30 @@ function holding(id, overrides = {}) {
   return OCC.startHold(withPlayer(overrides), { holdKind: 'salvage', utilityId: id }).state;
 }
 
-test('repairing without materials still works at a fraction of the rate', () => {
-  const withMats = OCC.updateHold(holding('repair', { hull: 10000, materials: 100 }), 0.1, config, []);
-  const without = OCC.updateHold(holding('repair', { hull: 10000, materials: 0 }), 0.1, config, []);
-  const ratio = (without.player.hull - 10000) / (withMats.player.hull - 10000);
-  assert.ok(Math.abs(ratio - config.salvage.repair.noMaterialsRateFraction) < 0.001);
+test('repairing needs materials', () => {
+  const state = OCC.updateHold(holding('repair', { hull: 10000, materials: 0 }), 0.1, config, []);
+  assert.strictEqual(state.player.hull, 10000);
+});
+
+test('a hold stops itself when it runs out of what it needs', () => {
+  assert.strictEqual(OCC.holdStopReason(holding('repair', { hull: 10000, materials: 0 }), config), 'no materials');
+  assert.strictEqual(OCC.holdStopReason(holding('repair', { materials: 50 }), config), 'hull full');
+  assert.strictEqual(OCC.holdStopReason(holding('buildAmmo', { ammo: config.player.maxAmmo, materials: 50 }), config), 'ammo full');
+  assert.strictEqual(OCC.holdStopReason(holding('buildAmmo', { ammo: 0, materials: 0 }), config), 'no materials');
+  assert.strictEqual(OCC.holdStopReason(holding('collect'), config), null);
+});
+
+function deploying(itemId, heldSeconds, overrides = {}) {
+  const state = OCC.startHold(withPlayer(overrides), { holdKind: 'deploy', itemId }).state;
+  return { ...state, player: { ...state.player, hold: { ...state.player.hold, heldSeconds } } };
+}
+
+test('a Deploy hold releases itself once nothing more can be loaded', () => {
+  assert.strictEqual(OCC.holdStopReason(deploying('missile', 0, { ammo: 0 }), config), 'no ammo');
+  assert.strictEqual(OCC.holdStopReason(deploying('missile', 0, { ammo: 5 }), config), null);
+  assert.strictEqual(OCC.holdStopReason(deploying('missile', 1.1, { ammo: 3 }), config), 'out of ammo');
+  assert.strictEqual(OCC.holdStopReason(deploying('interceptors', 0.6, { ammo: 9 }), config), 'drones full');
+  assert.strictEqual(OCC.holdStopReason(deploying('missile', 10, { ammo: 20 }), config), 'max loaded');
 });
 
 test('repairing at full hull spends no materials', () => {

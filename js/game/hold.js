@@ -22,3 +22,44 @@ OCC.endHold = function endHold(state, config) {
   const next = hold.holdKind === 'deploy' ? OCC.launchDeploy(released, hold.id, hold.heldSeconds, config, events) : released;
   return { state: next, events };
 };
+
+// How far ahead a hold checks whether it can keep going (about three frames).
+const HOLD_LOOKAHEAD_SECONDS = 0.05;
+
+function deployStopReason(state, hold, config) {
+  const deployConfig = config.deploy;
+  const ammoLimit = state.player.ammo;
+  let slotLimit = Infinity;
+  if (hold.id === 'interceptors') {
+    const active = state.drones.filter((drone) => drone.owner === 'player').length;
+    slotLimit = deployConfig.interceptors.maxActive - active;
+  }
+  const limit = Math.min(deployConfig.maxPerDeploy, ammoLimit, slotLimit);
+  if (OCC.deployCountFor(state, hold.id, hold.heldSeconds, config) < limit) return null;
+  if (ammoLimit === 0) return 'no ammo';
+  if (limit === slotLimit) return 'drones full';
+  if (limit === ammoLimit) return 'out of ammo';
+  return 'max loaded';
+}
+
+function salvageStopReason(state, hold, config) {
+  const { player } = state;
+  const salvage = config.salvage;
+  if (hold.id === 'repair') {
+    if (player.hull >= config.player.maxHull) return 'hull full';
+    if (player.materials < salvage.repair.materialsPerSecond * HOLD_LOOKAHEAD_SECONDS) return 'no materials';
+  }
+  if (hold.id === 'buildAmmo') {
+    if (player.ammo >= config.player.maxAmmo) return 'ammo full';
+    const materialsPerSecond = salvage.buildAmmo.materialsPerAmmo / salvage.buildAmmo.secondsPerAmmo;
+    if (player.materials < materialsPerSecond * HOLD_LOOKAHEAD_SECONDS) return 'no materials';
+  }
+  return null;
+}
+
+// Why the current hold can't usefully continue (so it should release itself), or null.
+OCC.holdStopReason = function holdStopReason(state, config) {
+  const { hold } = state.player;
+  if (!hold) return null;
+  return hold.holdKind === 'deploy' ? deployStopReason(state, hold, config) : salvageStopReason(state, hold, config);
+};

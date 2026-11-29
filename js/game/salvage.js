@@ -7,11 +7,10 @@ function updateRepair(state, dt, config) {
   const { player } = state;
   if (player.hull >= config.player.maxHull) return state;
   const ramp = Math.min(repairConfig.maxRampMultiplier, 1 + repairConfig.rampPerSecond * player.hold.heldSeconds);
-  const materialsWanted = repairConfig.materialsPerSecond * dt;
-  const hasMaterials = player.materials >= materialsWanted;
-  const materialsSpent = hasMaterials ? materialsWanted : 0;
-  const rate = repairConfig.hullPerSecond * ramp * (hasMaterials ? 1 : repairConfig.noMaterialsRateFraction);
-  const hull = Math.min(config.player.maxHull, player.hull + rate * dt);
+  const materialsSpent = repairConfig.materialsPerSecond * dt;
+  // Repair needs materials; with too few the hold auto-releases (see holdStopReason).
+  if (player.materials < materialsSpent) return state;
+  const hull = Math.min(config.player.maxHull, player.hull + repairConfig.hullPerSecond * ramp * dt);
   const hold = { ...player.hold, repaired: player.hold.repaired + (hull - player.hull), materialsSpent: player.hold.materialsSpent + materialsSpent };
   return { ...state, player: { ...player, hull, materials: player.materials - materialsSpent, hold } };
 }

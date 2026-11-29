@@ -65,7 +65,6 @@ OCC.CONFIG = {
       rampPerSecond: 0.5,
       maxRampMultiplier: 3,
       materialsPerSecond: 4,
-      noMaterialsRateFraction: 0.2,
     },
   },
 

@@ -46,6 +46,10 @@ Object.assign(OCC.FEEDBACK_HANDLERS, {
     OCC.addPop(game.effects, { x: event.x, y: event.y - 24, text: 'DRONE LOST', color: OCC.THEME.palette.danger, size: 26 });
   },
   holdStart: (event, game) => game.sfx.holdStart(),
+  autoRelease: (event, game) => {
+    game.sfx.back();
+    OCC.addPop(game.effects, { x: 360, y: OCC.LAYOUT.wheelCenter.y + 60, text: event.reason.toUpperCase(), color: OCC.THEME.palette.textDim, size: 32 });
+  },
   holdEnd: (event, game) => {
     if (event.id === 'repair' && event.repaired > 0) {
       OCC.addPop(game.effects, { x: 360, y: OCC.LAYOUT.playerHullBar.y - 20, text: `+${OCC.formatNumber(event.repaired)} HULL`, color: OCC.THEME.palette.playerHull, size: 40 });

@@ -97,11 +97,25 @@ window.OCC = window.OCC || {};
     if (game.screen === 'title' || game.screenTimer >= baseConfig.feel.restartLockSeconds) resetRun();
   }
 
-  function onRelease() {
-    if (game.screen !== 'playing' || !game.nav.isHolding) return;
+  function releaseHold() {
     game.nav = OCC.releaseHold(game.nav, game.config).nav;
     game.effects.wheelPunch = 1;
     applyCombatResult(OCC.endHold(game.combat, game.config));
+  }
+
+  function onRelease() {
+    if (game.screen !== 'playing' || !game.nav.isHolding) return;
+    releaseHold();
+  }
+
+  // A hold that has run out of ammo/materials/room releases itself, as if the button were let go.
+  // The real release that follows finds no hold and does nothing.
+  function autoReleaseIfStuck() {
+    if (!game.nav.isHolding) return;
+    const reason = OCC.holdStopReason(game.combat, game.config);
+    if (!reason) return;
+    applyCombatResult({ state: game.combat, events: [{ type: 'autoRelease', id: game.combat.player.hold.id, reason }] });
+    releaseHold();
   }
 
   function activeMenuId() {
@@ -116,6 +130,7 @@ window.OCC = window.OCC || {};
       OCC.playNavFeedback(navResult.events, game);
     }
     applyCombatResult(OCC.updateCombat(game.combat, dt, game.config, { activeMenuId: activeMenuId() }));
+    autoReleaseIfStuck();
     if (!game.combat.outcome) return;
     game.endDelay += dt;
     if (game.endDelay >= END_SCREEN_DELAY_SECONDS) {

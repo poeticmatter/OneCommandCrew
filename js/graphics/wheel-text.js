@@ -24,7 +24,7 @@ function holdSubLabel(slot, view) {
     return `ammo ${combat.player.ammo}`;
   }
   if (slot.utilityId === 'repair') {
-    return combat.player.materials >= 1 ? 'uses mats' : `${Math.round(config.salvage.repair.noMaterialsRateFraction * 100)}% no mats`;
+    return combat.player.materials >= 1 ? `${config.salvage.repair.materialsPerSecond} mats/s` : 'no mats';
   }
   if (slot.utilityId === 'buildAmmo') return `${config.salvage.buildAmmo.materialsPerAmmo} mats each`;
   return `${combat.pickups.length} on screen`;
