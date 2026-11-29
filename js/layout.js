@@ -2,18 +2,22 @@
 window.OCC = window.OCC || {};
 
 OCC.LAYOUT = {
-  enemyHpBar: { x: 40, y: 92, width: 640, height: 44 },
-  enemyDefenseY: 182,
-  telegraphBox: { x: 40, y: 232, width: 640, height: 190 },
-  wheelCenter: { x: 360, y: 730 },
-  wheelOuterRadius: 255,
+  enemyNameY: 36,
+  enemyHullBar: { x: 40, y: 58, width: 640, height: 44 },
+  systemRowsY: 124, // first system row; rows are systemRowHeight apart
+  systemRowHeight: 50,
+  enemyDroneY: 300,
+  wheelCenter: { x: 360, y: 700 },
+  wheelOuterRadius: 250,
   wheelInnerRadius: 112,
   highlightLift: 20,
-  playerDefenseBar: { x: 40, y: 1060, width: 640, height: 30 },
-  playerHpBar: { x: 40, y: 1130, width: 640, height: 44 },
-  tapHintY: 1236,
-  enemyTarget: { x: 360, y: 114 },
-  playerOrigin: { x: 360, y: 1130 },
+  playerDroneY: 985,
+  playerStatusY: 1040,
+  playerHullBar: { x: 40, y: 1080, width: 640, height: 44 },
+  powerRowY: 1162,
+  tapHintY: 1240,
+  enemyTarget: { x: 360, y: 80 },
+  playerOrigin: { x: 360, y: 1100 },
 };
 
 OCC.FONT = "'Segoe UI', 'Helvetica Neue', Arial, sans-serif";

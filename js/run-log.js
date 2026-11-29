@@ -20,142 +20,163 @@ function percent(part, whole) {
 }
 
 const n = (value) => OCC.formatNumber(value);
+const of = (entries, predicate) => entries.filter(predicate);
+const sum = (entries, pick) => entries.reduce((total, entry) => total + pick(entry), 0);
+const isType = (type) => (entry) => entry.type === type;
+const row = (label, value) => `${label.padEnd(30)}${value}`;
 
 const ENTRY_FORMATTERS = {
   enter: (entry) => `enter ${entry.wheelTitle}`,
-  back: () => 'back (tapped)',
-  autoBack: () => 'back (auto)',
-  enemyHit: (entry, config) => {
-    const weapon = config.weapons[entry.weaponIndex];
-    const resisted = entry.isResisted ? `  RESISTED, enemy prevented ${n(entry.baseDamage - entry.damage)}` : '';
-    return `FIRE ${weapon.name} ${entry.power + 1} → ${n(entry.damage)}${resisted}  | enemy hull ${n(entry.enemyHpAfter)}`;
+  disabledTap: (entry) => `tapped ${entry.label} (not built yet)`,
+  powerLap: (entry) => `power dial passed the mark (lap ${entry.lapsPassed})`,
+  playerFire: (entry) => {
+    const systemPart = entry.systemDamage ? `, ${n(entry.systemDamage)} to ${entry.systemId}` : '';
+    return `FIRE ${entry.weaponId.toUpperCase()}${entry.isSweetSpot ? ' PERFECT' : ''} → hull ${n(entry.hullDamage)}${systemPart}  | enemy hull ${n(entry.hullAfter)}`;
   },
-  defenseRaised: (entry, config) => {
-    const slot = config.defense.slots[entry.defenseIndex];
-    const replaced = entry.replacedRemaining > 0 ? `  (replaced shield with ${entry.replacedRemaining.toFixed(1)}s left)` : '';
-    return `SHIELD ${slot.name} up ${slot.durationSeconds}s${replaced}`;
+  missileLaunched: (entry) => (entry.owner === 'player'
+    ? `LAUNCH MISSILE${entry.isSweetSpot ? ' PERFECT' : ''} (${n(entry.damage)}), ammo left ${entry.ammoAfter}`
+    : `enemy launches ${entry.count} missile${entry.count > 1 ? 's' : ''}`),
+  missileImpact: (entry) => (entry.owner === 'player'
+    ? `your missile hits: hull ${n(entry.hullDamage)}${entry.systemId ? `, systems (${entry.systemId})` : ''}  | enemy hull ${n(entry.hullAfter)}`
+    : `HIT by enemy missile ${n(entry.rawDamage)} → took ${n(entry.damage)} (shield prevented ${n(entry.prevented)})  | hull ${n(entry.hullAfter)}`),
+  enemyLaserHit: (entry) => `HIT by enemy laser ${n(entry.rawDamage)} → took ${n(entry.damage)} (shield prevented ${n(entry.prevented)})  | hull ${n(entry.hullAfter)}`,
+  dronesDeployed: (entry) => (entry.owner === 'player'
+    ? `DEPLOY INTERCEPTORS${entry.isSweetSpot ? ' PERFECT' : ''}: +${entry.count} (asked ${entry.requested})`
+    : `enemy deploys ${entry.count} interceptor drone`),
+  droneShot: (entry) => {
+    const who = entry.owner === 'player' ? 'your drone' : 'enemy drone';
+    if (entry.targetKind === 'missile') return `${who} shoots down a missile (${n(entry.missileDamage)})`;
+    if (entry.targetKind === 'drone') return `${who} destroys a drone`;
+    return entry.owner === 'player'
+      ? `${who} hits hull ${n(entry.damage)}`
+      : `${who} hits you ${n(entry.rawDamage)} → took ${n(entry.damage)}`;
   },
-  defenseExpired: (entry, config) => {
-    const slot = config.defense.slots[entry.defenseIndex];
-    return `shield ${slot.name} expired${entry.hitsAbsorbed === 0 ? ' UNUSED' : ''}`;
-  },
-  attackTelegraph: (entry, config) => `enemy telegraphs ${config.enemyAttacks.types[entry.typeIndex].name} (${n(entry.damage)})`,
-  playerHit: (entry, config) => {
-    const attack = config.enemyAttacks.types[entry.attackTypeIndex];
-    let shield = 'NO SHIELD';
-    if (entry.hadDefense) {
-      const slotName = config.defense.slots[entry.defenseIndex].name;
-      shield = `${slotName} ${entry.isMatched ? 'matched' : 'MISMATCHED'}, prevented ${n(entry.rawDamage - entry.damage)}`;
-    }
-    return `HIT by ${attack.name} ${n(entry.rawDamage)} → took ${n(entry.damage)} (${shield})  | hull ${n(entry.playerHpAfter)}`;
-  },
-  enemyDefenseSwap: (entry, config) => {
-    const defense = config.enemyDefenses[entry.defenseIndex];
-    return `enemy defense → ${defense.name} (resists ${defense.resists.toUpperCase()})`;
-  },
+  fireFailed: (entry) => `${entry.weaponId.toUpperCase()} failed: ${entry.reason}`,
+  systemDamaged: (entry) => `enemy ${entry.systemId} system -${n(entry.damage)} (hp ${n(entry.hpAfter)})`,
+  systemDestroyed: (entry) => `ENEMY ${entry.systemId.toUpperCase()} SYSTEM OFFLINE`,
+  systemRebooted: (entry) => `enemy ${entry.systemId} system rebooted`,
+  exposedSwap: (entry) => `enemy exposes ${entry.systemId}`,
+  powerPick: (entry) => `POWER → ${entry.systemId.toUpperCase()} +${entry.levelsAdded} (now ${entry.levelAfter})${entry.previousBoosted && entry.previousBoosted !== entry.systemId ? `, ${entry.previousBoosted} starts fading` : ''}`,
   won: () => 'ENEMY DESTROYED',
   lost: () => 'HULL BREACHED',
 };
 
-function formatEntry(entry, config) {
+function formatEntry(entry) {
   const formatter = ENTRY_FORMATTERS[entry.type];
   if (!formatter) throw new Error(`No run-log formatter for entry "${entry.type}"`);
-  return `${formatClock(entry.time).padStart(7)}  ${formatter(entry, config)}`;
+  return `${formatClock(entry.time).padStart(7)}  ${formatter(entry)}`;
 }
 
-function entriesOfType(entries, type) {
-  return entries.filter((entry) => entry.type === type);
-}
-
-function sum(entries, pick) {
-  return entries.reduce((total, entry) => total + pick(entry), 0);
-}
-
-function summarizeOffense(entries, config) {
-  const shots = entriesOfType(entries, 'enemyHit');
-  const dealt = sum(shots, (shot) => shot.damage);
-  const prevented = sum(shots, (shot) => shot.baseDamage - shot.damage);
-  const resistedShots = shots.filter((shot) => shot.isResisted);
-  const lines = [
-    `Damage dealt:            ${n(dealt)}`,
-    `Shots fired:             ${shots.length}  (resisted: ${resistedShots.length}, ${percent(resistedShots.length, shots.length)})`,
-    `Enemy resist prevented:  ${n(prevented)}  (${percent(prevented, dealt + prevented)} of your raw damage)`,
-    `Avg damage per shot:     ${shots.length ? n(dealt / shots.length) : '—'}`,
+function summarizeOffense(entries, durationSeconds) {
+  const fires = of(entries, isType('playerFire'));
+  const fireBy = (weaponId) => of(fires, (entry) => entry.weaponId === weaponId);
+  const missileHits = of(entries, (entry) => entry.type === 'missileImpact' && entry.owner === 'player');
+  const launches = of(entries, (entry) => entry.type === 'missileLaunched' && entry.owner === 'player');
+  const droneHull = of(entries, (entry) => entry.type === 'droneShot' && entry.owner === 'player' && entry.targetKind === 'hull');
+  const deploys = of(entries, (entry) => entry.type === 'dronesDeployed' && entry.owner === 'player');
+  const byLaser = sum(fireBy('laser'), (entry) => entry.hullDamage);
+  const byRailgun = sum(fireBy('railgun'), (entry) => entry.hullDamage);
+  const byMissile = sum(missileHits, (entry) => entry.hullDamage);
+  const byDrones = sum(droneHull, (entry) => entry.damage);
+  const total = byLaser + byRailgun + byMissile + byDrones;
+  const systemDamage = sum(of(entries, isType('systemDamaged')), (entry) => entry.damage);
+  const perfectCount = (list) => of(list, (entry) => entry.isSweetSpot).length;
+  const actions = [...fires, ...launches, ...deploys];
+  return [
+    row('Hull damage dealt:', `${n(total)}   (DPS ${n(total / Math.max(1, durationSeconds))})`),
+    row('  lasers:', `${n(byLaser)}  (${fireBy('laser').length} shots, ${perfectCount(fireBy('laser'))} perfect)`),
+    row('  railgun:', `${n(byRailgun)}  (${fireBy('railgun').length} shots, ${perfectCount(fireBy('railgun'))} perfect)`),
+    row('  missiles:', `${n(byMissile)}  (${launches.length} launched, ${missileHits.length} hit, ${perfectCount(launches)} perfect)`),
+    row('  interceptor drones:', `${n(byDrones)}  (${sum(deploys, (entry) => entry.count)} deployed over ${deploys.length} picks, ${perfectCount(deploys)} perfect)`),
+    row('System damage dealt:', `${n(systemDamage)}  (systems knocked offline: ${of(entries, isType('systemDestroyed')).length})`),
+    row('Perfect hits:', `${perfectCount(actions)} of ${actions.length} weapon actions (${percent(perfectCount(actions), actions.length)})`),
   ];
-  const powerCounts = config.weapons[0].damage.map((_, power) => shots.filter((shot) => shot.power === power).length);
-  lines.push(`Shots by power slot:     ${powerCounts.map((count, power) => `${power + 1}:${count}`).join('  ')}`);
-  config.weapons.forEach((weapon, weaponIndex) => {
-    const weaponShots = shots.filter((shot) => shot.weaponIndex === weaponIndex);
-    lines.push(`  ${weapon.name.padEnd(8)} ${String(weaponShots.length).padStart(3)} shots  ${n(sum(weaponShots, (shot) => shot.damage)).padStart(11)} dmg`);
-  });
-  return lines;
 }
 
-function summarizeDefense(entries, config) {
-  const hits = entriesOfType(entries, 'playerHit');
-  const raw = sum(hits, (hit) => hit.rawDamage);
-  const taken = sum(hits, (hit) => hit.damage);
-  const matched = hits.filter((hit) => hit.isMatched);
-  const mismatched = hits.filter((hit) => hit.hadDefense && !hit.isMatched);
-  const unshielded = hits.filter((hit) => !hit.hadDefense);
-  const raised = entriesOfType(entries, 'defenseRaised');
-  const expiredUnused = entriesOfType(entries, 'defenseExpired').filter((entry) => entry.hitsAbsorbed === 0);
-  const replaced = raised.filter((entry) => entry.replacedRemaining > 0);
-  const lines = [
-    `Enemy attacks landed:    ${hits.length}`,
-    `Incoming raw damage:     ${n(raw)}`,
-    `Damage taken:            ${n(taken)}`,
-    `You prevented (shields): ${n(raw - taken)}  (${percent(raw - taken, raw)} of incoming)`,
-    `  matched shield:   ${String(matched.length).padStart(3)} hits, prevented ${n(sum(matched, (hit) => hit.rawDamage - hit.damage))}`,
-    `  wrong shield:     ${String(mismatched.length).padStart(3)} hits, prevented ${n(sum(mismatched, (hit) => hit.rawDamage - hit.damage))}`,
-    `  no shield:        ${String(unshielded.length).padStart(3)} hits, took ${n(sum(unshielded, (hit) => hit.damage))}`,
-    `Shields raised:          ${raised.length}  (expired unused: ${expiredUnused.length}, replaced early: ${replaced.length})`,
+function summarizeInterception(entries) {
+  const downs = (owner, targetKind) => of(entries, (entry) => entry.type === 'droneShot' && entry.owner === owner && entry.targetKind === targetKind);
+  const yourMissilesDowned = downs('enemy', 'missile');
+  const theirMissilesDowned = downs('player', 'missile');
+  return [
+    row('Enemy prevented (intercepts):', `${n(sum(yourMissilesDowned, (entry) => entry.missileDamage))}  (${yourMissilesDowned.length} of your missiles shot down)`),
+    row('You prevented (intercepts):', `${n(sum(theirMissilesDowned, (entry) => entry.missileDamage))}  (${theirMissilesDowned.length} enemy missiles shot down)`),
+    row('Drones lost:', `you ${downs('enemy', 'drone').length}, enemy ${downs('player', 'drone').length}`),
   ];
-  config.defense.slots.forEach((slot, defenseIndex) => {
-    const count = raised.filter((entry) => entry.defenseIndex === defenseIndex).length;
-    lines.push(`  ${slot.name.padEnd(10)} ${count}`);
-  });
-  return lines;
 }
 
-// Time from entering a sub-wheel to acting in it — a direct read on "thinking fast".
+function summarizeDefense(entries) {
+  const lasers = of(entries, isType('enemyLaserHit'));
+  const missiles = of(entries, (entry) => entry.type === 'missileImpact' && entry.owner === 'enemy');
+  const droneHits = of(entries, (entry) => entry.type === 'droneShot' && entry.owner === 'enemy' && entry.targetKind === 'hull');
+  const all = [...lasers, ...missiles, ...droneHits];
+  const raw = sum(all, (entry) => entry.rawDamage);
+  const taken = sum(all, (entry) => entry.damage);
+  const line = (label, list) => row(label, `raw ${n(sum(list, (entry) => entry.rawDamage))}, took ${n(sum(list, (entry) => entry.damage))}, shields prevented ${n(sum(list, (entry) => entry.prevented))}  (${list.length} hits)`);
+  return [
+    row('Damage taken:', `${n(taken)} of ${n(raw)} incoming`),
+    row('You prevented (shields):', `${n(raw - taken)}  (${percent(raw - taken, raw)} of incoming)`),
+    line('  enemy lasers:', lasers),
+    line('  enemy missiles:', missiles),
+    line('  enemy drone fire:', droneHits),
+  ];
+}
+
+// How long each Power system held the boost, from its pick until a different system was picked (or the run ended).
+function summarizePower(entries, durationSeconds) {
+  const picks = of(entries, isType('powerPick'));
+  const boostedSeconds = { shields: 0, weapons: 0, mechanics: 0 };
+  picks.forEach((pick, index) => {
+    const isNewBoost = index === 0 || picks[index - 1].systemId !== pick.systemId;
+    if (!isNewBoost) return;
+    const nextSwitch = picks.slice(index + 1).find((later) => later.systemId !== pick.systemId);
+    boostedSeconds[pick.systemId] += (nextSwitch ? nextSwitch.time : durationSeconds) - pick.time;
+  });
+  return OCC.POWER_SYSTEMS.map((systemId) => {
+    const systemPicks = of(picks, (pick) => pick.systemId === systemId);
+    const peak = systemPicks.reduce((best, pick) => Math.max(best, pick.levelAfter), 0);
+    const added = sum(systemPicks, (pick) => pick.levelsAdded);
+    return row(`  ${systemId}:`, `${systemPicks.length} picks, +${added} levels, peak ${peak}, boosted ${Math.round(boostedSeconds[systemId])}s (${percent(boostedSeconds[systemId], durationSeconds)})`);
+  });
+}
+
+// Time from entering a sub-wheel to acting in it: a direct read on "thinking fast" (and on Power patience).
 function summarizeTempo(entries, durationSeconds) {
-  const decisionTimes = [];
-  let enteredAt = null;
+  const isAction = (entry) => ['playerFire', 'powerPick', 'fireFailed'].includes(entry.type)
+    || (['missileLaunched', 'dronesDeployed'].includes(entry.type) && entry.owner === 'player');
+  const waits = { WEAPONS: [], POWER: [] };
+  let entered = null;
   entries.forEach((entry) => {
     if (entry.type === 'enter') {
-      enteredAt = entry.time;
-    } else if (enteredAt !== null && (entry.type === 'enemyHit' || entry.type === 'defenseRaised')) {
-      decisionTimes.push(entry.time - enteredAt);
-      enteredAt = null;
-    } else if (entry.type === 'back' || entry.type === 'autoBack') {
-      enteredAt = null;
+      entered = entry;
+    } else if (entered && isAction(entry)) {
+      waits[entered.wheelTitle].push(entry.time - entered.time);
+      entered = null;
     }
   });
-  const shots = entriesOfType(entries, 'enemyHit');
-  const average = decisionTimes.length ? (sum(decisionTimes, (time) => time) / decisionTimes.length).toFixed(2) : '—';
+  const average = (list) => (list.length ? `${(sum(list, (value) => value) / list.length).toFixed(2)}s` : '—');
+  const actionCount = waits.WEAPONS.length + waits.POWER.length;
   return [
-    `Actions (fire + shield): ${decisionTimes.length}  (${(decisionTimes.length / Math.max(1, durationSeconds / 60)).toFixed(1)} per minute)`,
-    `Avg time in sub-wheel before acting: ${average}s`,
-    `Backs: tapped ${entriesOfType(entries, 'back').length}, auto ${entriesOfType(entries, 'autoBack').length}`,
-    `DPS: ${n(sum(shots, (shot) => shot.damage) / Math.max(1, durationSeconds))}`,
+    row('Actions:', `${actionCount}  (${(actionCount / Math.max(1, durationSeconds / 60)).toFixed(1)} per minute)`),
+    row('Avg wait inside WEAPONS:', average(waits.WEAPONS)),
+    row('Avg wait inside POWER:', average(waits.POWER)),
+    row('Taps on unbuilt slots:', `${of(entries, isType('disabledTap')).length}`),
   ];
 }
 
-OCC.formatRunLog = function formatRunLog(runLog, combat, { config, backMode }) {
+OCC.formatRunLog = function formatRunLog(runLog, combat, { config }) {
   const { entries } = runLog;
-  const outcome = combat.outcome === 'won' ? 'VICTORY' : 'DEFEAT';
-  const header = [
-    `ONE COMMAND CREW — run log`,
-    `Result: ${outcome} in ${formatClock(combat.elapsed)}   Hull left: ${n(combat.player.hp)} / ${n(config.player.maxHp)}   Enemy hull left: ${n(combat.enemy.hp)} / ${n(config.enemy.maxHp)}`,
-    `Wheel step seconds: ${Object.entries(config.wheel.stepSecondsByWheel).map(([wheelId, seconds]) => `${wheelId} ${seconds}`).join(', ')}`,
-    `Settings: back mode ${backMode}, attack countdown ${config.enemyAttacks.countdownSeconds}s, enemy swap ${config.enemy.defenseSwapSeconds}s`,
-  ];
+  const duration = combat.elapsed;
+  const laps = Object.entries(config.wheel.secondsPerLapByWheel).map(([wheelId, seconds]) => `${wheelId} ${seconds}s`).join(', ');
   return [
-    ...header, '',
-    '== OFFENSE ==', ...summarizeOffense(entries, config), '',
-    '== DEFENSE ==', ...summarizeDefense(entries, config), '',
-    '== TEMPO ==', ...summarizeTempo(entries, combat.elapsed), '',
-    '== FULL LOG ==', ...entries.map((entry) => formatEntry(entry, config)),
+    'ONE COMMAND CREW — run log',
+    `Result: ${combat.outcome === 'won' ? 'VICTORY' : 'DEFEAT'} in ${formatClock(duration)}   Hull left: ${n(combat.player.hull)} / ${n(config.player.maxHull)}   Enemy hull left: ${n(combat.enemy.hull)} / ${n(config.enemy.maxHull)}`,
+    `Settings: lap time ${laps}; sweet spot ${Math.round(config.weapons.sweetSpotFraction * 100)}%; missiles left ${combat.player.ammo}`,
+    '',
+    '== OFFENSE ==', ...summarizeOffense(entries, duration), '',
+    '== INTERCEPTION ==', ...summarizeInterception(entries), '',
+    '== DEFENSE ==', ...summarizeDefense(entries), '',
+    '== POWER ==', ...summarizePower(entries, duration), '',
+    '== TEMPO ==', ...summarizeTempo(entries, duration), '',
+    '== FULL LOG ==', ...entries.map(formatEntry),
   ].join('\n');
 };

@@ -1,86 +1,102 @@
-// Wheel definitions and highlight navigation. Pure functions: each returns a new nav state.
+// Wheel definitions and the continuous dial. Pure functions: each returns a new nav state.
 window.OCC = window.OCC || {};
 
 OCC.MAIN_WHEEL = 'main';
-OCC.DEFENSE_WHEEL = 'defense';
+OCC.WEAPONS_WHEEL = 'weapons';
+OCC.POWER_WHEEL = 'power';
 
-function stepSecondsFor(config, wheelId) {
-  const stepSeconds = config.wheel.stepSecondsByWheel[wheelId];
-  if (!(stepSeconds > 0)) throw new Error(`config.wheel.stepSecondsByWheel.${wheelId} must be a positive number`);
-  return stepSeconds;
+function lapSecondsFor(config, wheelId) {
+  const seconds = config.wheel.secondsPerLapByWheel[wheelId];
+  if (!(seconds > 0)) throw new Error(`config.wheel.secondsPerLapByWheel.${wheelId} must be a positive number`);
+  return seconds;
 }
 
 OCC.buildWheels = function buildWheels(config) {
-  const wheels = {};
-  const backSlot = { kind: 'back', label: 'BACK', color: '#6b7390' };
-
-  const mainSlots = config.weapons.map((weapon) => ({
-    kind: 'enter', target: weapon.id, label: weapon.name, color: weapon.color,
-  }));
-  mainSlots.push({ kind: 'enter', target: OCC.DEFENSE_WHEEL, label: config.defense.name, color: config.defense.color });
-  wheels[OCC.MAIN_WHEEL] = { id: OCC.MAIN_WHEEL, title: 'COMMAND', color: '#e8ecff', slots: mainSlots, stepSeconds: stepSecondsFor(config, OCC.MAIN_WHEEL) };
-
-  config.weapons.forEach((weapon, weaponIndex) => {
-    const fireSlots = weapon.damage.map((damage, power) => ({
-      kind: 'fire', weaponIndex, power, damage,
-      label: `${weapon.name} ${power + 1}`, color: weapon.color,
-    }));
-    wheels[weapon.id] = {
-      id: weapon.id, title: weapon.name, color: weapon.color, slots: [...fireSlots, backSlot],
-      stepSeconds: stepSecondsFor(config, weapon.id),
-    };
-  });
-
-  const attackColorById = Object.fromEntries(config.enemyAttacks.types.map((type) => [type.id, type.color]));
-  const defendSlots = config.defense.slots.map((slot, defenseIndex) => ({
-    kind: 'defend', defenseIndex, label: slot.name, color: attackColorById[slot.blocks],
-    durationSeconds: slot.durationSeconds,
-  }));
-  wheels[OCC.DEFENSE_WHEEL] = {
-    id: OCC.DEFENSE_WHEEL, title: config.defense.name, color: config.defense.color, slots: [...defendSlots, backSlot],
-    stepSeconds: stepSecondsFor(config, OCC.DEFENSE_WHEEL),
+  return {
+    [OCC.MAIN_WHEEL]: {
+      id: OCC.MAIN_WHEEL, title: 'COMMAND', color: '#e8ecff', lapSeconds: lapSecondsFor(config, OCC.MAIN_WHEEL),
+      slots: [
+        { kind: 'enter', target: OCC.WEAPONS_WHEEL, label: 'WEAPONS', color: '#ff4d6d' },
+        { kind: 'enter', target: OCC.POWER_WHEEL, label: 'POWER', color: '#ffd23f' },
+        { kind: 'disabled', label: 'UTILITY', color: '#3fd0ff' },
+        { kind: 'disabled', label: 'UPGRADES', color: '#c9a2ff' },
+      ],
+    },
+    [OCC.WEAPONS_WHEEL]: {
+      id: OCC.WEAPONS_WHEEL, title: 'WEAPONS', color: '#ff4d6d', hint: 'tap at the end', lapSeconds: lapSecondsFor(config, OCC.WEAPONS_WHEEL),
+      hasSweetSpots: true,
+      slots: [
+        { kind: 'fire', weaponId: 'laser', label: 'LASERS', color: '#ff4d6d' },
+        { kind: 'fire', weaponId: 'railgun', label: 'RAILGUN', color: '#ff8a3d' },
+        { kind: 'fire', weaponId: 'missile', label: 'MISSILES', color: '#ffb000' },
+        { kind: 'fire', weaponId: 'interceptors', label: 'INTERCEPT', color: '#ffe066' },
+      ],
+    },
+    [OCC.POWER_WHEEL]: {
+      id: OCC.POWER_WHEEL, title: 'POWER', color: '#ffd23f', hint: 'laps = boost', lapSeconds: lapSecondsFor(config, OCC.POWER_WHEEL),
+      hasLapMark: true,
+      slots: [
+        { kind: 'power', systemId: 'shields', label: 'SHIELDS', color: '#7cf2c8' },
+        { kind: 'power', systemId: 'weapons', label: 'WEAPONS', color: '#ff6b8a' },
+        { kind: 'power', systemId: 'mechanics', label: 'MECHANICS', color: '#3fd0ff' },
+      ],
+    },
   };
-  return wheels;
 };
 
+// position: 0..1 around the current wheel, starting at the top (the lap mark).
 OCC.createNav = function createNav() {
-  return { wheelId: OCC.MAIN_WHEEL, index: 0, mainIndex: 0, stepTimer: 0, holdTimer: 0 };
+  return { wheelId: OCC.MAIN_WHEEL, position: 0, mainPosition: 0, lapsPassed: 0, holdTimer: 0 };
+};
+
+OCC.slotIndexAt = function slotIndexAt(position, slotCount) {
+  return Math.min(slotCount - 1, Math.floor(position * slotCount));
+};
+
+OCC.positionInSlot = function positionInSlot(position, slotCount) {
+  return position * slotCount - OCC.slotIndexAt(position, slotCount);
+};
+
+OCC.currentSlotIndex = function currentSlotIndex(nav, wheels) {
+  return OCC.slotIndexAt(nav.position, wheels[nav.wheelId].slots.length);
 };
 
 OCC.currentSlot = function currentSlot(nav, wheels) {
-  return wheels[nav.wheelId].slots[nav.index];
+  return wheels[nav.wheelId].slots[OCC.currentSlotIndex(nav, wheels)];
 };
 
-function returnToMain(nav) {
-  return { ...nav, wheelId: OCC.MAIN_WHEEL, index: nav.mainIndex, stepTimer: 0 };
-}
-
-// Advances time. Returns { nav, events } where events are 'step' and/or 'autoBack'.
-OCC.updateNav = function updateNav(nav, wheels, dt, wheelConfig) {
+// Advances the dial. Events: 'step' when it crosses into a new slot, 'lap' when it passes the mark.
+OCC.updateNav = function updateNav(nav, wheels, dt) {
   if (nav.holdTimer > 0) {
     return { nav: { ...nav, holdTimer: Math.max(0, nav.holdTimer - dt) }, events: [] };
   }
-  const { stepSeconds } = wheels[nav.wheelId];
-  const stepTimer = nav.stepTimer + dt;
-  if (stepTimer < stepSeconds) {
-    return { nav: { ...nav, stepTimer }, events: [] };
-  }
-  const slotCount = wheels[nav.wheelId].slots.length;
-  const stepped = { ...nav, stepTimer: stepTimer - stepSeconds, index: (nav.index + 1) % slotCount };
-  const landedOnBack = OCC.currentSlot(stepped, wheels).kind === 'back';
-  if (landedOnBack && wheelConfig.backMode === 'auto') {
-    return { nav: returnToMain(stepped), events: ['autoBack'] };
-  }
-  return { nav: stepped, events: ['step'] };
+  const wheel = wheels[nav.wheelId];
+  const previousSlot = OCC.currentSlotIndex(nav, wheels);
+  const advanced = nav.position + dt / wheel.lapSeconds;
+  const hasLapped = advanced >= 1;
+  const next = { ...nav, position: advanced % 1, lapsPassed: nav.lapsPassed + (hasLapped ? 1 : 0) };
+  const events = [];
+  if (hasLapped) events.push('lap');
+  if (OCC.currentSlotIndex(next, wheels) !== previousSlot) events.push('step');
+  return { nav: next, events };
 };
 
-// Tap on the highlighted slot. Returns { nav, action } — action is the slot that was chosen.
-OCC.selectSlot = function selectSlot(nav, wheels, wheelConfig) {
+function returnToMain(nav, holdSeconds) {
+  return { ...nav, wheelId: OCC.MAIN_WHEEL, position: nav.mainPosition, lapsPassed: 0, holdTimer: holdSeconds };
+}
+
+// Tap. Returns { nav, action }: action is the chosen slot plus how it was chosen.
+OCC.selectSlot = function selectSlot(nav, wheels, config) {
+  const wheel = wheels[nav.wheelId];
   const slot = OCC.currentSlot(nav, wheels);
-  const held = { ...nav, holdTimer: wheelConfig.selectHoldSeconds };
+  const holdSeconds = config.wheel.selectHoldSeconds;
+  if (slot.kind === 'disabled') return { nav, action: slot };
   if (slot.kind === 'enter') {
-    // Sub-wheels always start at slot 1 so strength always costs waiting; only the main wheel resumes.
-    return { nav: { ...held, wheelId: slot.target, index: 0, mainIndex: nav.index, stepTimer: 0 }, action: slot };
+    // Sub-wheels always start at slot 1 (and at the Power lap mark); only the main wheel resumes.
+    const entered = { ...nav, wheelId: slot.target, position: 0, mainPosition: nav.position, lapsPassed: 0, holdTimer: holdSeconds };
+    return { nav: entered, action: slot };
   }
-  return { nav: { ...returnToMain(nav), holdTimer: wheelConfig.selectHoldSeconds }, action: slot };
+  const inSlot = OCC.positionInSlot(nav.position, wheel.slots.length);
+  const isSweetSpot = Boolean(wheel.hasSweetSpots) && inSlot >= 1 - config.weapons.sweetSpotFraction;
+  return { nav: returnToMain(nav, holdSeconds), action: { ...slot, isSweetSpot, lapsPassed: nav.lapsPassed } };
 };

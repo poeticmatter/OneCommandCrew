@@ -322,3 +322,80 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** Propose a build order (playable core first) and confirm before building. Ask iteratively. Placeholders allowed if marked CLAUDE. No rule changes from bot sims before Starlight plays. Hard deadline Nov 30, 15:00 UTC.
 - **By:** HUMAN
 - **Notes:**
+
+### 2026-11-29 15:01 — [DEV] — Build order for iteration 2
+- **Decision:** (1) playable core: continuous dial, main wheel, Weapons, Power, new enemy with lasers + missiles, defense, run log → playtest 2; (2) Utility + materials; (3) Upgrades; (4) switching rewards, hull retune, polish, itch build; (5) buffer, submit ~13:00 UTC.
+- **By:** HUMAN-CHOSE
+- **Options considered:** **approve as proposed (chosen)** / Utility before Power / Upgrades earlier
+- **Notes:** Order proposed by Claude.
+
+### 2026-11-29 15:01 — [DESIGN] — Defense: shields + shoot-down
+- **Decision:** Enemy lasers charge on a visible countdown, then hit; reduced by your always-on shields (more if Power is on Shields). Enemy missiles fly down the screen and can be shot down before impact; shields barely help against them.
+- **By:** HUMAN-CHOSE
+- **Options considered:** **shields + shoot-down (chosen)** / shields cover all, shoot-down is a bonus / shoot-down only
+- **Notes:** This also answers "how telegraphs work now".
+
+### 2026-11-29 15:01 — [DESIGN] — Railgun is armor-piercing → hits systems
+- **Decision:** Railgun picked as the armor-piercing role, then defined by Starlight: Railgun deals 75% to enemy systems and 25% to hull. Lasers deal 100% to hull.
+- **By:** HUMAN-MODIFIED
+- **Options considered:** shoots down missiles (Starlight's earlier idea) / **armor-piercing (chosen, then redefined as the systems split)** / both
+- **Notes:**
+
+### 2026-11-29 15:01 — [DESIGN] — Interceptors and missiles
+- **Decision:** Interceptors: each shot has a 50% chance to target enemy missiles (if any) and 50% to target enemy interceptors (if any); if the chosen target doesn't exist, it hits the hull. Missiles damage hull AND systems, but can be intercepted.
+- **By:** HUMAN
+- **Notes:** Starlight's own rule. The "per-shot coin flip" reading was confirmed by HUMAN-CHOSE: options were **per-shot coin flip (chosen)** / split each shot's damage in half.
+
+### 2026-11-29 15:01 — [DESIGN] — No delay after firing
+- **Decision:** After firing you're back on the main wheel instantly; the only cost is dial travel time.
+- **By:** HUMAN-CHOSE
+- **Options considered:** **no delay (chosen)** / short recoil freeze for weight
+- **Notes:**
+
+### 2026-11-29 15:01 — [DESIGN] — Power boosts add up, and old boosts fade
+- **Decision:** Re-selecting the same Power system adds the new laps onto its current boost (up to a cap). When you switch the boost to another system, the old one fades over time instead of vanishing.
+- **By:** HUMAN-CHOSE
+- **Options considered:** re-pick: replaces / keeps the higher / **adds up (chosen)**. Old boost: lost immediately / **fades over time (chosen)**.
+- **Notes:**
+
+### 2026-11-29 15:01 — [DESIGN] — Enemy systems: one per ability, self-repairing
+- **Decision:** The enemy has one system per ability, each with its own HP. Damaged = weaker; destroyed = offline until it self-repairs. Disruption will later target these.
+- **By:** HUMAN-CHOSE
+- **Options considered:** **one per ability, self-repair (chosen)** / single pooled systems bar / per-ability, no repair
+- **Notes:** Because interception is done by enemy interceptors (below), the systems are Laser Battery, Missile Bay and Interceptor Bay; the "Point Defense" example from the option text is not used (CLAUDE reading — confirm).
+
+### 2026-11-29 15:01 — [DESIGN] — Your missiles are intercepted by enemy interceptors
+- **Decision:** The enemy deploys its own interceptor drones; they shoot down your missiles, and your interceptors can kill them.
+- **By:** HUMAN-CHOSE
+- **Options considered:** **enemy interceptors (chosen)** / point-defense system / both
+- **Notes:**
+
+### 2026-11-29 15:01 — [DESIGN] — System damage goes to the exposed system
+- **Decision:** The enemy shows one "exposed" system that rotates on a timer; Railgun and Missile system damage goes there. Gives a reason to time Railgun shots.
+- **By:** HUMAN-CHOSE
+- **Options considered:** random system / spread evenly / **exposed system (chosen)**
+- **Notes:**
+
+### 2026-11-29 15:09 — [DESIGN] — Phase 1 placeholder rules (FOR REVIEW)
+- **Decision:** Rules Claude filled in to make phase 1 playable:
+  - Enemy systems are Laser Battery, Missile Bay, Interceptor Bay (no Point Defense). Each acts on its own charge timer. A damaged system works at 40% + 60% × its HP fraction (laser damage and missile salvo size scale; interceptor bay unaffected until destroyed). Destroyed → offline 15 s, then reboots at 40% HP.
+  - System damage overflow (and system damage while the exposed system is offline) spills onto the hull. Exposed system rotates every 10 s to a random different live system, and immediately if the exposed one goes offline.
+  - Missiles: 50% hull / 50% exposed system. Enemy missiles do 0 system damage to you (you have no systems yet).
+  - Enemy drones use the same per-shot coin flip as yours (your missiles / your drones / else your hull). One drone shot kills one missile or one drone. Enemy lasers don't destroy your drones.
+  - Shields count enemy drone fire as "lasers and similar".
+  - Power: levels gained = 1 + laps passed since entering Power. Cap 10. Fade: −1 level every 1.5 s once another system is boosted. Shields: 30% laser reduction +6%/level (max 90%); 10% missile reduction +2%/level. Weapons: +10% damage per level. Mechanics builds levels but has no effect until Utility exists.
+  - "Later slots bigger effects" on Power is not applied (each system's boost has its own meaning) — needs Starlight's call.
+  - Perfect hit (last 5%) doubles damage; for Interceptors it doubles drones deployed.
+  - Missiles: 8 to start, no refill until materials exist (phase 2).
+- **By:** CLAUDE
+- **Notes:** All need review after playtest 2.
+
+### 2026-11-29 15:09 — [DESIGN] — Phase 1 placeholder numbers (FOR REVIEW)
+- **Decision:** In `js/config.js`: lap time 3.6 s on every wheel (= 0.9 s per slot on a 4-slot wheel, same angular speed everywhere). Player hull 60,000. Lasers 12,000. Railgun 40,000 (75% systems). Missile 50,000, 1.6 s flight. Interceptors: 1 per deploy, max 4, shoot every 1.0 s, 2,500 to hull. Enemy hull 1,500,000 (unretuned). Systems 120,000 HP each. Enemy laser 9,000 every 8 s; missile salvo 3 × 3,500 every 14 s, 3.5 s flight; interceptor bay 1 drone every 12 s, max 3; enemy drones shoot every 1.4 s for 700.
+- **By:** CLAUDE
+- **Notes:** The 5% sweet spot at 0.9 s per slot is only ~45 ms — very tight. Hull retune is phase 4.
+
+### 2026-11-29 15:09 — [DEV] — Phase 1 build: continuous dial and new HUD
+- **Decision:** Dial needle sweeps continuously; current slot lifts and glows; tick on each slot boundary (kept). Weapons slots show a white sweet-spot band at their end; "PERFECT ×2" pop + chime. Power wheel shows a lap-mark triangle at the top, a big "+N" pending boost in the center, and a chime that rises with each lap. Main wheel shows UTILITY / UPGRADES greyed "soon" (tap = dud sound). Enemy panel: hull bar + three system rows (HP bar, charge bar, timer, OFFLINE state, yellow EXPOSED frame). Laser countdown keeps the beeps, pulse and red vignette. Missiles and drones are drawn as simple shapes on the field; drone shots draw short tracer lines. Player panel: ammo/drones, hull, three Power chips with live effect (% laser shield, damage multiplier) and a ↓ fade marker. Run log rewritten with offense by weapon, perfect hits, system damage, interception both ways, shield prevention by attack type, power picks/peak/time boosted, and wait times inside each wheel.
+- **By:** CLAUDE
+- **Notes:** Built on the existing feel work per Starlight's instruction.

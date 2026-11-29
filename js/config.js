@@ -5,75 +5,65 @@ OCC.CONFIG = {
   canvas: { width: 720, height: 1280 },
 
   wheel: {
-    // Seconds per highlight step, per wheel (keys = wheel ids). Lower = faster.
-    // All equal at launch; upgrades will make individual wheels faster or slower (one-way).
-    stepSecondsByWheel: { main: 0.9, laser: 0.9, missile: 0.9, ion: 0.9, defense: 0.9 },
-    // Highlight holds still this long after a selection so the choice reads before it moves on.
+    // Seconds for the dial to make one full lap, per wheel. Lower = faster.
+    // Equal lap time = equal angular speed on every wheel. Upgrades will change these (one-way).
+    secondsPerLapByWheel: { main: 3.6, weapons: 3.6, power: 3.6 },
+    // Dial holds still this long after a selection so the choice reads before it moves on.
     selectHoldSeconds: 0.2,
-    // 'slot': the back slot must be tapped to leave a sub-wheel.
-    // 'auto': the highlight reaching the back slot leaves automatically.
-    // Override from the URL with ?back=auto or ?back=slot.
-    backMode: 'slot',
   },
 
   player: {
-    maxHp: 60000,
+    maxHull: 60000,
+    startingMissileAmmo: 8,
+    maxMissileAmmo: 12,
+  },
+
+  weapons: {
+    // Fraction at the END of each weapon slot that counts as a perfect hit.
+    sweetSpotFraction: 0.05,
+    sweetSpotMultiplier: 2,
+    laser: { hullDamage: 12000 },
+    railgun: { damage: 40000, systemShare: 0.75 },
+    missile: { damage: 50000, systemShare: 0.5, flightSeconds: 1.6 },
+    interceptors: { deployCount: 1, maxActive: 4, fireIntervalSeconds: 1.0, hullDamage: 2500 },
+  },
+
+  power: {
+    maxLevel: 10,
+    // Levels gained on selection = 1 + laps the dial passed the mark since you entered Power.
+    baseLevelsPerPick: 1,
+    // A system that loses the boost drains one level every this many seconds.
+    fadeSecondsPerLevel: 1.5,
+    shieldLaserReductionBase: 0.3,
+    shieldLaserReductionPerLevel: 0.06,
+    shieldMissileReductionBase: 0.1,
+    shieldMissileReductionPerLevel: 0.02,
+    maxShieldReduction: 0.9,
+    weaponDamagePerLevel: 0.1,
   },
 
   enemy: {
     name: 'DREADNOUGHT',
-    maxHp: 2400000,
-    defenseSwapSeconds: 12,
-    // Fraction of damage removed when you hit with the damage type the enemy's active defense resists.
-    resistReduction: 0.7,
-  },
-
-  // Damage sub-wheels. Order on the main wheel = order here. damage[] is slot 1..4 (later = stronger).
-  weapons: [
-    { id: 'laser', name: 'LASER', color: '#ff4d6d', damage: [10000, 22000, 38000, 60000] },
-    { id: 'missile', name: 'MISSILE', color: '#ffb000', damage: [10000, 22000, 38000, 60000] },
-    { id: 'ion', name: 'ION', color: '#3fd0ff', damage: [10000, 22000, 38000, 60000] },
-  ],
-
-  // Enemy defense types: each resists one of the player's weapons.
-  enemyDefenses: [
-    { name: 'REFLECTOR', resists: 'laser' },
-    { name: 'FLAK SCREEN', resists: 'missile' },
-    { name: 'GROUNDING', resists: 'ion' },
-  ],
-
-  // Enemy attack types, and the player defense slot that counters each.
-  enemyAttacks: {
-    countdownSeconds: 8,
-    gapSeconds: 1.2,
-    baseDamage: 9000,
-    damageGrowthPerAttack: 1.04,
-    types: [
-      { id: 'beam', name: 'BEAM', color: '#ff6bd6' },
-      { id: 'torpedo', name: 'TORPEDO', color: '#9dff5c' },
-      { id: 'swarm', name: 'DRONE SWARM', color: '#c9a2ff' },
-    ],
-  },
-
-  // Player defense sub-wheel. Slot order matters: later slots last longer.
-  defense: {
-    name: 'SHIELDS',
-    color: '#7cf2c8',
-    matchReduction: 0.75,
-    mismatchReduction: 0.2,
-    slots: [
-      { name: 'DEFLECTOR', blocks: 'beam', durationSeconds: 5 },
-      { name: 'INTERCEPT', blocks: 'torpedo', durationSeconds: 7 },
-      { name: 'SCRAMBLER', blocks: 'swarm', durationSeconds: 9 },
-    ],
+    maxHull: 1500000,
+    exposedSwapSeconds: 10,
+    // A damaged system works at (minEffectiveness + rest × hp fraction) of full strength.
+    minEffectiveness: 0.4,
+    offlineSeconds: 15,
+    rebootHpFraction: 0.4,
+    systems: {
+      laser: { name: 'LASER BATTERY', maxHp: 120000, chargeSeconds: 8, damage: 9000 },
+      missile: { name: 'MISSILE BAY', maxHp: 120000, chargeSeconds: 14, salvo: 3, damage: 3500, flightSeconds: 3.5 },
+      interceptor: { name: 'INTERCEPTOR BAY', maxHp: 120000, chargeSeconds: 12, maxActive: 3 },
+    },
+    drone: { fireIntervalSeconds: 1.4, hullDamage: 700 },
   },
 
   feel: {
     lowCountdownSeconds: 3,
     shotTravelSeconds: 0.18,
-    shakeOnFire: [0.08, 0.14, 0.22, 0.34], // trauma per power slot
+    shakeByWeapon: { laser: 0.12, railgun: 0.3, missile: 0.4, interceptors: 0.08 },
     shakeOnPlayerHit: 0.7,
-    shakeOnBlockedHit: 0.35,
+    shakeOnSmallHit: 0.2,
     restartLockSeconds: 1.2,
   },
 };

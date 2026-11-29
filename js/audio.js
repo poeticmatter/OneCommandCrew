@@ -109,6 +109,19 @@ OCC.createSfx = function createSfx() {
       tone({ type: 'square', from: 200, to: 260, duration: 0.12, volume: 0.1 });
       tone({ type: 'square', from: 260, to: 200, duration: 0.12, volume: 0.1, delay: 0.13 });
     },
+    dud() {
+      tone({ type: 'square', from: 140, to: 110, duration: 0.12, volume: 0.12 });
+    },
+    perfect() {
+      tone({ type: 'triangle', from: 1568, duration: 0.09, volume: 0.16 });
+      tone({ type: 'triangle', from: 2093, duration: 0.14, volume: 0.16, delay: 0.07 });
+    },
+    lap(lapCount) {
+      tone({ type: 'sine', from: 440 * Math.pow(1.122, Math.min(lapCount, 12)), duration: 0.22, volume: 0.18 });
+    },
+    droneShot() {
+      tone({ type: 'square', from: 1800, to: 900, duration: 0.04, volume: 0.05 });
+    },
     win() {
       [523, 659, 784, 1046].forEach((frequency, i) => tone({ type: 'square', from: frequency, duration: 0.25, volume: 0.15, delay: i * 0.12 }));
     },
