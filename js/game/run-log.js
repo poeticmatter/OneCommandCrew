@@ -35,7 +35,7 @@ const SALVAGE_RESULTS = {
 const ENTRY_FORMATTERS = {
   enter: (entry) => `enter ${entry.wheelId.toUpperCase()}`,
   energyCharged: (entry) => `energy +1 (idle section) → ${entry.energy}`,
-  energySpent: (entry) => `${entry.actionId.toUpperCase()}${entry.isSweetSpot ? ' PERFECT' : ''}: spends ${entry.storedEnergy} energy${entry.isSweetSpot ? ` (counts as ${entry.energySpent})` : ''}`,
+  energySpent: (entry) => `${entry.actionId.toUpperCase()} at ${OCC.formatEnergy(entry.storedEnergy)} energy: spends ${OCC.formatEnergy(entry.energySpent)}${entry.spendFraction < 1 ? ` (SWEET SPOT ${pct(entry.spendFraction)}), keeps ${OCC.formatEnergy(entry.energyLeft)}` : ''}`,
   playerFire: (entry) => {
     const systemPart = entry.weaponId === 'railgun'
       ? (entry.isSystemHit ? `, SYSTEM HIT ${n(entry.systemDamage)} to ${entry.systemId}` : ', no system hit') + ` (chance ${pct(entry.systemChance)})`
@@ -118,7 +118,9 @@ function summarizeEnergy(entries, durationSeconds) {
   const spendLine = (actionId) => {
     const list = of(spends, (entry) => entry.actionId === actionId);
     const average = list.length ? (sum(list, (entry) => entry.storedEnergy) / list.length).toFixed(1) : '—';
-    return row(`  ${actionId}:`, `${list.length} uses, avg ${average} energy, ${of(list, (entry) => entry.isSweetSpot).length} perfect`);
+    const sweet = of(list, (entry) => entry.spendFraction < 1);
+    const kept = sum(list, (entry) => entry.energyLeft);
+    return row(`  ${actionId}:`, `${list.length} uses, avg ${average} energy, ${sweet.length} sweet-spot taps, ${OCC.formatEnergy(kept)} energy kept`);
   };
   return [
     row('Energy stored (idle sections):', `${charges}  (${(charges / Math.max(1, durationSeconds / 60)).toFixed(1)} per minute)`),
@@ -217,7 +219,7 @@ OCC.formatRunLog = function formatRunLog(runLog, combat, { config }) {
   return [
     'ONE COMMAND CREW — run log',
     `Result: ${combat.outcome === 'won' ? 'VICTORY' : 'DEFEAT'} in ${formatClock(duration)}   Hull left: ${n(combat.player.hull)} / ${n(config.player.maxHull)}   Enemy hull left: ${n(combat.enemy.hull)} / ${n(config.enemy.maxHull)}`,
-    `Settings: lap time ${laps}; perfect zone ${Math.round(config.energy.sweetSpotFraction * 100)}%`,
+    `Settings: lap time ${laps}; sweet-spot ramp ${Math.round(config.energy.perfectRampFraction * 100)}% before mid-slot (spend down to ${pct(config.energy.perfectSpendFraction)})`,
     '',
     '== OFFENSE ==', ...summarizeOffense(entries, duration), '',
     '== ENERGY ==', ...summarizeEnergy(entries, duration), '',

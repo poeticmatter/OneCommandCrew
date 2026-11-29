@@ -4,6 +4,7 @@ window.OCC = window.OCC || {};
 
 const SEGMENT_GAP_RADIANS = 0.03;
 const TOP_ANGLE = -Math.PI / 2;
+const SWEET_SPOT_STEPS = 6;
 
 function angleAt(position) {
   return TOP_ANGLE + position * Math.PI * 2;
@@ -36,12 +37,21 @@ function slotColors(color, isHighlighted) {
 
 function drawSweetSpot(ctx, segment, radii, view, isHighlighted) {
   const { x, y } = view.layout.wheelCenter;
-  const sweetStart = segment.end - view.config.energy.sweetSpotFraction * (segment.end - segment.start);
-  ctx.beginPath();
-  ctx.arc(x, y, radii.outerRadius + 8, angleAt(sweetStart), angleAt(segment.end) - SEGMENT_GAP_RADIANS);
-  ctx.strokeStyle = isHighlighted ? OCC.THEME.palette.white : 'rgba(255,255,255,0.45)';
-  ctx.lineWidth = 12;
-  ctx.stroke();
+  const span = segment.end - segment.start;
+  const middle = segment.start + span / 2;
+  const rampStart = middle - view.config.energy.perfectRampFraction * span;
+  // Drawn as steps that brighten and thicken toward the middle, matching the growing energy saving.
+  const maxAlpha = isHighlighted ? 1 : 0.5;
+  for (let step = 0; step < SWEET_SPOT_STEPS; step++) {
+    const from = rampStart + ((middle - rampStart) * step) / SWEET_SPOT_STEPS;
+    const to = rampStart + ((middle - rampStart) * (step + 1)) / SWEET_SPOT_STEPS;
+    const strength = (step + 1) / SWEET_SPOT_STEPS;
+    ctx.beginPath();
+    ctx.arc(x, y, radii.outerRadius + 8, angleAt(from), angleAt(to));
+    ctx.strokeStyle = `rgba(255,255,255,${(maxAlpha * strength).toFixed(2)})`;
+    ctx.lineWidth = 4 + 10 * strength;
+    ctx.stroke();
+  }
 }
 
 function drawSlot(ctx, wheel, segment, view, isHighlighted) {

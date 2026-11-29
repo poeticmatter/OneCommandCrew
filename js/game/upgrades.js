@@ -40,7 +40,7 @@ const UPGRADE_POOLS = {
     { id: 'railgunChance', text: 'RAIL SYS +10%', apply: add('energy.railgun.baseSystemChance', 0.1, { max: 0.9 }) },
     { id: 'shieldTime', text: 'SHIELD +2s', apply: compose(add('energy.shield.baseSeconds', 2), add('energy.shield.maxSeconds', 2)) },
     { id: 'shieldStrength', text: 'SHIELD +8%', apply: add('energy.shield.baseLaserReduction', 0.08, { max: 0.8 }) },
-    { id: 'sweetSpot', text: 'PERFECT +5%', apply: add('energy.sweetSpotFraction', 0.05, { max: 0.4 }) },
+    { id: 'sweetSpot', text: 'PERFECT +5%', apply: add('energy.perfectRampFraction', 0.05, { max: 0.45 }) },
     { id: 'speed.energy', text: 'ENERGY DIAL+', apply: faster('energy') },
     { id: 'speed.main', text: 'COMMAND DIAL+', apply: faster('main') },
   ],

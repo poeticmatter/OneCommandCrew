@@ -14,7 +14,7 @@ function drawTitleScreen(ctx, view) {
     lines: [
       'Tap when the dial is on what you want.',
       'Let COMMAND pass whole sections untouched: ⚡ energy.',
-      'ENERGY spends it all — tap at the end of a slot for ×2.',
+      'ENERGY uses it all — tap mid-slot to keep up to half.',
       'DEPLOY and SALVAGE: hold, release to finish.',
       'Upgrades appear in menus you leave alone.',
     ],

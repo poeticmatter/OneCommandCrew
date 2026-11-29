@@ -72,7 +72,7 @@ window.OCC = window.OCC || {};
   }
 
   function performAction(action) {
-    if (action.kind === 'energy') return applyCombatResult(OCC.applyEnergyAction(game.combat, action.actionId, action.isSweetSpot, game.config));
+    if (action.kind === 'energy') return applyCombatResult(OCC.applyEnergyAction(game.combat, action.actionId, action.positionInSlot, game.config));
     if (action.kind === 'hold') return applyCombatResult(OCC.startHold(game.combat, action));
     if (action.kind === 'upgrade') return pickUpgrade(action);
     if (action.kind === 'enter') return recordEntries([{ type: 'enter', wheelId: action.target }]);
@@ -80,7 +80,7 @@ window.OCC = window.OCC || {};
   }
 
   function pressDuringPlay() {
-    const { nav, action } = OCC.selectSlot(game.nav, game.wheels[game.nav.wheelId], currentLayout(), game.config);
+    const { nav, action } = OCC.selectSlot(game.nav, currentLayout(), game.config);
     game.nav = nav;
     game.effects.slotPunch = 1;
     game.effects.wheelPunch = 1;

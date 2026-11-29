@@ -3,6 +3,8 @@
 window.OCC = window.OCC || {};
 
 const STATUS_POP_Y_OFFSET = -20;
+// A sweet-spot tap this close to the best possible saving counts as PERFECT for feedback.
+const PERFECT_TOLERANCE = 0.03;
 
 function popAtStatus(game, x, text, color, size = 30) {
   OCC.addPop(game.effects, { x, y: OCC.LAYOUT.playerStatusY + STATUS_POP_Y_OFFSET, text, color, size });
@@ -13,13 +15,16 @@ Object.assign(OCC.FEEDBACK_HANDLERS, {
     game.sfx.lap(event.energy);
     game.effects.wheelPunch = 1;
     OCC.addFlash(game.effects, OCC.THEME.energy, 0.08);
-    OCC.addPop(game.effects, { x: 360, y: OCC.LAYOUT.wheelCenter.y - 160, text: `⚡${event.energy}`, color: OCC.THEME.energy, size: 34 + Math.min(event.energy, 8) * 3 });
+    OCC.addPop(game.effects, { x: 360, y: OCC.LAYOUT.wheelCenter.y - 160, text: `⚡${OCC.formatEnergy(event.energy)}`, color: OCC.THEME.energy, size: 34 + Math.min(event.energy, 8) * 3 });
   },
   energySpent: (event, game) => {
-    if (!event.isSweetSpot) return;
-    game.sfx.perfect();
-    OCC.addFlash(game.effects, OCC.THEME.palette.white, 0.12);
-    OCC.addPop(game.effects, { x: 360, y: 900, text: `PERFECT ⚡×${game.config.energy.perfectEnergyMultiplier}`, color: OCC.THEME.palette.white, size: 36 });
+    if (event.spendFraction >= 1 || event.storedEnergy <= 0) return;
+    const isPerfect = event.spendFraction <= game.config.energy.perfectSpendFraction + PERFECT_TOLERANCE;
+    if (isPerfect) game.sfx.perfect();
+    else game.sfx.ammoBuilt();
+    OCC.addFlash(game.effects, OCC.THEME.palette.white, isPerfect ? 0.14 : 0.06);
+    const text = `${isPerfect ? 'PERFECT ' : ''}KEPT ⚡${OCC.formatEnergy(event.energyLeft)}`;
+    OCC.addPop(game.effects, { x: 360, y: 900, text, color: isPerfect ? OCC.THEME.palette.white : OCC.THEME.energy, size: isPerfect ? 38 : 30 });
   },
   shieldRaised: (event, game) => {
     game.sfx.defenseUp();

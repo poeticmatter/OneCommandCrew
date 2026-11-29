@@ -30,12 +30,15 @@ const ENERGY_ACTIONS = {
   },
 };
 
-OCC.applyEnergyAction = function applyEnergyAction(state, actionId, isSweetSpot, config) {
+// The effect always uses all stored energy; a tap near the slot's middle spends only part of it (see energySpendFraction).
+OCC.applyEnergyAction = function applyEnergyAction(state, actionId, positionInSlot, config) {
   const storedEnergy = state.player.energy;
-  const energySpent = OCC.energySpentFor(storedEnergy, isSweetSpot, config.energy);
-  const events = [{ type: 'energySpent', actionId, storedEnergy, energySpent, isSweetSpot }];
-  const drained = { ...state, player: { ...state.player, energy: 0 } };
-  const acted = ENERGY_ACTIONS[actionId](drained, energySpent, config, events);
+  const spendFraction = OCC.energySpendFraction(positionInSlot, config.energy);
+  const energySpent = storedEnergy * spendFraction;
+  const energyLeft = storedEnergy - energySpent;
+  const events = [{ type: 'energySpent', actionId, storedEnergy, energySpent, energyLeft, spendFraction }];
+  const drained = { ...state, player: { ...state.player, energy: energyLeft } };
+  const acted = ENERGY_ACTIONS[actionId](drained, storedEnergy, config, events);
   return { state: OCC.withOutcome(OCC.spawnDrops(acted, events, config), events), events };
 };
 

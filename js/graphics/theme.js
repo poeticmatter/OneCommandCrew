@@ -33,7 +33,7 @@ OCC.THEME = {
   // Keyed by wheel id. title shows in the wheel center; hint under it.
   wheels: {
     main: { title: 'COMMAND', color: '#e8ecff', hint: 'wait = energy' },
-    energy: { title: 'ENERGY', color: '#ffd23f', hint: 'tap at the end' },
+    energy: { title: 'ENERGY', color: '#ffd23f', hint: 'mid-slot saves' },
     deploy: { title: 'DEPLOY', color: '#ffb000', hint: 'hold = more' },
     salvage: { title: 'SALVAGE', color: '#3fd0ff', hint: 'hold' },
   },

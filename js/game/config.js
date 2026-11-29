@@ -23,9 +23,11 @@ OCC.CONFIG = {
   // Energy: each untouched COMMAND section stores 1 energy; any Energy action spends all of it.
   // Bonuses follow curve(e) = 1 - (1 - stepFraction)^e, which rises fast at first and never reaches 1.
   energy: {
-    // Fraction at the END of each Energy slot that counts as a perfect tap (spends energy as if doubled).
-    sweetSpotFraction: 0.15,
-    perfectEnergyMultiplier: 2,
+    // Sweet spot = the middle of each Energy slot. A tap always gets the effect of ALL stored energy, but spends less
+    // the closer it lands to the middle on the way in: savings ramp up over this fraction of the slot before the middle,
+    // peaking at the middle (spend perfectSpendFraction). Anywhere else, including just past the middle, spends 100%.
+    perfectRampFraction: 0.15,
+    perfectSpendFraction: 0.5,
     laser: { baseDamage: 12000, maxBonusMultiplier: 3, stepFraction: 0.3 },
     railgun: { hullDamage: 25000, systemDamage: 50000, baseSystemChance: 0.25, maxSystemChance: 0.95, stepFraction: 0.35 },
     shield: {
@@ -42,7 +44,7 @@ OCC.CONFIG = {
     secondsPerExtra: 0.5,
     maxPerDeploy: 6,
     missile: { damage: 50000, systemShare: 0.5, flightSeconds: 1.6 },
-    interceptors: { maxActive: 4, fireIntervalSeconds: 1.0, hullDamage: 2500 },
+    interceptors: { maxActive: 2, fireIntervalSeconds: 1.0, hullDamage: 2500 },
     disruptor: { flightSeconds: 1.2, lifeSeconds: 10 },
   },
 
@@ -85,7 +87,7 @@ OCC.CONFIG = {
     systems: {
       laser: { name: 'LASER BATTERY', maxHp: 120000, chargeSeconds: 8, damage: 9000 },
       missile: { name: 'MISSILE BAY', maxHp: 120000, chargeSeconds: 14, salvo: 3, damage: 3500, flightSeconds: 3.5 },
-      interceptor: { name: 'INTERCEPTOR BAY', maxHp: 120000, chargeSeconds: 12, maxActive: 3 },
+      interceptor: { name: 'INTERCEPTOR BAY', maxHp: 120000, chargeSeconds: 30, perDeploy: 2, maxActive: 3 },
     },
     drone: { fireIntervalSeconds: 1.4, hullDamage: 700 },
   },

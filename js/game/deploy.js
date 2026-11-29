@@ -16,7 +16,7 @@ OCC.deployCountFor = function deployCountFor(state, itemId, heldSeconds, config)
 const LAUNCHERS = {
   missile: (state, config) => OCC.createMissile(state, {
     owner: 'player', damage: config.deploy.missile.damage, systemShare: config.deploy.missile.systemShare,
-    flightSeconds: config.deploy.missile.flightSeconds, isSweetSpot: false,
+    flightSeconds: config.deploy.missile.flightSeconds,
   }),
   interceptors: (state, config) => OCC.createDrones(state, {
     owner: 'player', count: 1, maxActive: config.deploy.interceptors.maxActive, fireIntervalSeconds: config.deploy.interceptors.fireIntervalSeconds,

@@ -13,7 +13,7 @@ OCC.createCombat = function createCombat(config) {
       hold: null, // the Deploy/Salvage action being held, if any (hold.js)
     },
     enemy: OCC.createEnemy(config.enemy),
-    missiles: [], // { id, owner, damage, systemShare, flightSeconds, age, lane, isSweetSpot }
+    missiles: [], // { id, owner, damage, systemShare, flightSeconds, age, lane }
     drones: [], // { id, owner, fireTimer }
     disruptors: [], // { id, lane, age, flightSeconds, life, lifeSeconds, systemId } (disruptors.js)
     pickups: [], // { id, x, y, vx, vy, value, age, ... } collectable materials
@@ -62,14 +62,14 @@ const ENEMY_ACTIONS = {
     const count = Math.max(1, Math.round(systemConfig.salvo * effectiveness));
     let next = state;
     for (let i = 0; i < count; i++) {
-      next = OCC.createMissile(next, { owner: 'enemy', damage: systemConfig.damage, systemShare: 0, flightSeconds: systemConfig.flightSeconds, isSweetSpot: false });
+      next = OCC.createMissile(next, { owner: 'enemy', damage: systemConfig.damage, systemShare: 0, flightSeconds: systemConfig.flightSeconds });
     }
     events.push({ type: 'missileLaunched', owner: 'enemy', count });
     return next;
   },
   interceptor(state, config, events) {
     const { state: next, deployCount } = OCC.createDrones(state, {
-      owner: 'enemy', count: 1, maxActive: config.enemy.systems.interceptor.maxActive, fireIntervalSeconds: config.enemy.drone.fireIntervalSeconds,
+      owner: 'enemy', count: config.enemy.systems.interceptor.perDeploy, maxActive: config.enemy.systems.interceptor.maxActive, fireIntervalSeconds: config.enemy.drone.fireIntervalSeconds,
     });
     if (deployCount > 0) events.push({ type: 'dronesDeployed', owner: 'enemy', count: deployCount });
     return next;
@@ -89,7 +89,7 @@ function resolveMissileArrivals(state, arrived, config, events) {
     }
     const systemDamage = Math.round(missile.damage * missile.systemShare);
     const hit = OCC.hitEnemy(next, { hullDamage: missile.damage - systemDamage, systemDamage }, config, events);
-    events.push({ type: 'missileImpact', owner: 'player', damage: missile.damage, hullDamage: hit.totalHullDamage, systemDamage, systemId: hit.systemId, isSweetSpot: missile.isSweetSpot, lane: missile.lane, hullAfter: hit.state.enemy.hull });
+    events.push({ type: 'missileImpact', owner: 'player', damage: missile.damage, hullDamage: hit.totalHullDamage, systemDamage, systemId: hit.systemId, lane: missile.lane, hullAfter: hit.state.enemy.hull });
     next = hit.state;
   });
   return next;

@@ -43,7 +43,12 @@ OCC.updateShield = function updateShield(shield, dt, events) {
   return null;
 };
 
-// A perfect (sweet-spot) tap spends energy as if it were doubled.
-OCC.energySpentFor = function energySpentFor(storedEnergy, isSweetSpot, energyConfig) {
-  return storedEnergy * (isSweetSpot ? energyConfig.perfectEnergyMultiplier : 1);
+// Fraction of stored energy a tap spends, from where in the slot it landed (0 = slot start, 1 = slot end).
+// Savings rise through the ramp before the middle, peak at the middle, and stop right after it.
+OCC.energySpendFraction = function energySpendFraction(positionInSlot, energyConfig) {
+  const middle = 0.5;
+  const rampStart = middle - energyConfig.perfectRampFraction;
+  if (positionInSlot < rampStart || positionInSlot > middle) return 1;
+  const closeness = (positionInSlot - rampStart) / energyConfig.perfectRampFraction;
+  return 1 - closeness * (1 - energyConfig.perfectSpendFraction);
 };

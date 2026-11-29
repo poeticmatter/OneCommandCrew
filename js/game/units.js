@@ -40,8 +40,8 @@ OCC.missilePosition = function missilePosition(missile) {
 };
 
 
-OCC.createMissile = function createMissile(state, { owner, damage, systemShare, flightSeconds, isSweetSpot }) {
-  const missile = { id: state.nextId, owner, damage, systemShare, flightSeconds, isSweetSpot, age: 0, lane: Math.random() };
+OCC.createMissile = function createMissile(state, { owner, damage, systemShare, flightSeconds }) {
+  const missile = { id: state.nextId, owner, damage, systemShare, flightSeconds, age: 0, lane: Math.random() };
   return { ...state, nextId: state.nextId + 1, missiles: [...state.missiles, missile] };
 };
 

@@ -72,8 +72,8 @@ OCC.centerReadout = function centerReadout(wheel, view) {
     // The ring fills while an untouched section is under way; a tap empties it.
     const segment = OCC.segmentAt(OCC.wheelLayout(wheel, view.combat, view.config), view.nav.position);
     const progress = view.nav.isIdleSectionArmed ? OCC.positionInSegment(segment, view.nav.position) : 0;
-    return { big: `⚡${view.combat.player.energy}`, small: style.hint, bigSize: 44, progress };
+    return { big: `⚡${OCC.formatEnergy(view.combat.player.energy)}`, small: style.hint, bigSize: 44, progress };
   }
-  if (wheel.id === OCC.ENERGY_WHEEL) return { big: `⚡${view.combat.player.energy}`, small: style.hint, bigSize: 40 };
+  if (wheel.id === OCC.ENERGY_WHEEL) return { big: `⚡${OCC.formatEnergy(view.combat.player.energy)}`, small: style.hint, bigSize: 40 };
   return { title: style.title, small: style.hint };
 };

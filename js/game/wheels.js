@@ -113,7 +113,7 @@ OCC.returnToMainWheel = function returnToMainWheel(nav, config) {
 };
 
 // Tap (press). Returns { nav, action }: action is the chosen slot plus how it was chosen.
-OCC.selectSlot = function selectSlot(tappedNav, wheel, layout, config) {
+OCC.selectSlot = function selectSlot(tappedNav, layout, config) {
   // Any tap breaks the current idle section.
   const nav = { ...tappedNav, isIdleSectionArmed: false };
   const segment = OCC.segmentAt(layout, nav.position);
@@ -125,9 +125,7 @@ OCC.selectSlot = function selectSlot(tappedNav, wheel, layout, config) {
     return { nav: entered, action: slot };
   }
   if (slot.kind === 'hold') return { nav: { ...nav, isHolding: true, heldSlot: slot }, action: slot };
-  const isSweetSpot = Boolean(wheel.hasSweetSpots) && slot.kind === 'energy'
-    && OCC.positionInSegment(segment, nav.position) >= 1 - config.energy.sweetSpotFraction;
-  return { nav: returnToMain(nav, holdSeconds), action: { ...slot, isSweetSpot } };
+  return { nav: returnToMain(nav, holdSeconds), action: { ...slot, positionInSlot: OCC.positionInSegment(segment, nav.position) } };
 };
 
 // Release of a held slot. Returns { nav, action } where action is the slot that was held, or null.

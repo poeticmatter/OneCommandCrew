@@ -670,3 +670,24 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** Slots now have widths (OCC.wheelLayout), so the narrow upgrade slot can appear and disappear. COMMAND center shows ⚡ energy with a ring filling across the current section; COMMAND slots show "UPGRADE!" when that menu has an offer. Energy slots preview the effect at current energy (damage / system chance / shield % and seconds). Deploy hold shows ×N loading with a ring. Disruptors drawn as purple rings (pulsing in flight, shrinking as they wear out). Shield HUD bar drains with time left. Smoke test: varied tempo bot plus a coverage line listing how often each action happened.
 - **By:** CLAUDE
 - **Notes:**
+
+### 2026-11-29 20:42 — [DESIGN] — Enemy drones: 2 every 30 s; player drone cap 2
+- **Decision:** The enemy Interceptor Bay deploys 2 drones every 30 seconds. Player drone capacity starts at 2.
+- **By:** HUMAN
+- **Notes:** Enemy max active drones stays at 3 (CLAUDE, unchanged), so a second wave only adds 1 if the first two are still alive.
+
+### 2026-11-29 20:42 — [DESIGN] — Energy sweet spot: mid-slot, saves energy on a gradient
+- **Decision:** The Energy sweet spot is in the middle of the slot. A tap always gets the effect of the current energy; at the perfect middle it spends only 50%, so energy is left to use again. Approaching the middle gives a partial saving (a gradient); tapping after the sweet spot gives the regular effect (spends all).
+- **By:** HUMAN
+- **Notes:** Supersedes "end-of-slot sweet spot doubles energy spent".
+
+### 2026-11-29 20:42 — [DESIGN] — Gradient rises to the middle; fractional energy
+- **Decision:** The saving builds up as the dial approaches the middle (100% → 50% spent), then drops straight back to regular right after the middle. Energy may be fractional (e.g. ⚡1.5).
+- **By:** HUMAN-CHOSE
+- **Options considered:** symmetric zone around the middle / **rising to the middle (chosen)**. Rounding: **allow fractions (chosen)** / round in your favour / round against you.
+- **Notes:**
+
+### 2026-11-29 20:42 — [DESIGN] — Sweet-spot ramp width (FOR REVIEW)
+- **Decision:** The ramp covers the 15% of the slot just before the middle (35% → 50% of the slot), spending linearly from 100% down to 50%. The PERFECT +5% upgrade widens the ramp (max 45%). Feedback: "KEPT ⚡x" pop, and "PERFECT" when within 3% of the best saving.
+- **By:** CLAUDE
+- **Notes:** The wheel band brightens and thickens toward the middle to show the gradient.

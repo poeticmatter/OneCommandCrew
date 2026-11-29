@@ -12,7 +12,7 @@ const fresh = () => OCC.createCombat(config);
 const layoutOf = (wheelId, combat = fresh()) => OCC.wheelLayout(wheels[wheelId], combat, config);
 
 function select(nav, combat = fresh()) {
-  return OCC.selectSlot(nav, wheels[nav.wheelId], layoutOf(nav.wheelId, combat), config);
+  return OCC.selectSlot(nav, layoutOf(nav.wheelId, combat), config);
 }
 
 function enter(wheelId) {
@@ -37,11 +37,11 @@ test('an Energy action returns to COMMAND where the dial left it', () => {
   assert.strictEqual(nav.position, inEnergy.mainPosition);
 });
 
-test('tapping in the last 15% of an Energy slot is perfect; earlier is not', () => {
+test('an Energy tap reports where in the slot it landed', () => {
   const nav = enter(OCC.ENERGY_WHEEL);
-  const laserEnd = layoutOf(OCC.ENERGY_WHEEL)[0].end;
-  assert.ok(select({ ...nav, position: laserEnd - 0.01 }).action.isSweetSpot);
-  assert.ok(!select({ ...nav, position: laserEnd * 0.5 }).action.isSweetSpot);
+  const laser = layoutOf(OCC.ENERGY_WHEEL)[0];
+  const middle = (laser.start + laser.end) / 2;
+  assert.ok(Math.abs(select({ ...nav, position: middle }).action.positionInSlot - 0.5) < 1e-9);
 });
 
 test('an untouched full section of COMMAND stores energy', () => {
@@ -73,13 +73,13 @@ test('the small upgrade slot only appears when that menu\'s meter is full', () =
 
 // --- Energy -----------------------------------------------------------------
 
-test('any Energy action spends all stored energy', () => {
-  const { state } = OCC.applyEnergyAction(withPlayer({ energy: 5 }), 'laser', false, config);
+test('an Energy tap away from the middle spends all stored energy', () => {
+  const { state } = OCC.applyEnergyAction(withPlayer({ energy: 5 }), 'laser', 0.9, config);
   assert.strictEqual(state.player.energy, 0);
 });
 
 test('energy actions still work with no energy', () => {
-  const { events } = OCC.applyEnergyAction(fresh(), 'laser', false, config);
+  const { events } = OCC.applyEnergyAction(fresh(), 'laser', 0.9, config);
   assert.strictEqual(events.find((event) => event.type === 'playerFire').damage, config.energy.laser.baseDamage);
 });
 
@@ -88,8 +88,19 @@ test('each extra energy adds less laser damage than the one before', () => {
   assert.ok(at(1) - at(0) > at(2) - at(1));
 });
 
-test('a perfect tap spends energy as if it were doubled', () => {
-  assert.strictEqual(OCC.energySpentFor(3, true, config.energy), 6);
+test('a tap at the exact middle gets the full effect but spends only half', () => {
+  const full = OCC.applyEnergyAction(withPlayer({ energy: 4 }), 'laser', 0.9, config).events.find((event) => event.type === 'playerFire');
+  const { state, events } = OCC.applyEnergyAction(withPlayer({ energy: 4 }), 'laser', 0.5, config);
+  assert.strictEqual(events.find((event) => event.type === 'playerFire').damage, full.damage);
+  assert.ok(Math.abs(state.player.energy - 2) < 1e-9);
+});
+
+test('approaching the middle saves part of the energy; just past it saves none', () => {
+  const ramp = config.energy.perfectRampFraction;
+  const nearly = OCC.energySpendFraction(0.5 - ramp / 2, config.energy);
+  assert.ok(nearly > config.energy.perfectSpendFraction && nearly < 1);
+  assert.strictEqual(OCC.energySpendFraction(0.51, config.energy), 1);
+  assert.strictEqual(OCC.energySpendFraction(0.5 - ramp - 0.01, config.energy), 1);
 });
 
 test('more energy makes the shield stronger and longer, never total', () => {
@@ -113,7 +124,7 @@ test('railgun always damages the hull, even when it misses the system', () => {
   const original = Math.random;
   Math.random = () => 0.999;
   try {
-    const { events } = OCC.applyEnergyAction(fresh(), 'railgun', false, config);
+    const { events } = OCC.applyEnergyAction(fresh(), 'railgun', 0.9, config);
     const fire = events.find((event) => event.type === 'playerFire');
     assert.ok(!fire.isSystemHit && fire.hullDamage === config.energy.railgun.hullDamage);
   } finally {
@@ -240,4 +251,12 @@ test('run log reports damage the enemy prevented by intercepting your missiles',
   runLog = OCC.recordRunEntry(runLog, 1, { type: 'droneShot', owner: 'enemy', droneId: 1, targetKind: 'missile', targetId: 2, missileDamage: 50000 });
   const text = OCC.formatRunLog(runLog, { ...fresh(), outcome: 'lost', elapsed: 2 }, { config });
   assert.match(text, /Enemy prevented \(intercepts\):\s+50,000/);
+});
+
+test('the enemy interceptor bay launches two drones at a time', () => {
+  const combat = fresh();
+  const bay = { ...combat.enemy.systems.interceptor, chargeTimer: 0.01 };
+  const ready = { ...combat, enemy: { ...combat.enemy, systems: { ...combat.enemy.systems, interceptor: bay } } };
+  const { state } = OCC.updateCombat(ready, 0.02, config);
+  assert.strictEqual(state.drones.filter((drone) => drone.owner === 'enemy').length, 2);
 });
