@@ -19,7 +19,7 @@ OCC.createCombat = function createCombat(config) {
   return {
     elapsed: 0,
     outcome: null, // null | 'won' | 'lost'
-    player: { hp: config.player.maxHp, defense: null }, // defense: { defenseIndex, remaining }
+    player: { hp: config.player.maxHp, defense: null }, // defense: { defenseIndex, remaining, hitsAbsorbed }
     enemy: {
       hp: config.enemy.maxHp,
       defenseIndex: Math.floor(Math.random() * config.enemyDefenses.length),
@@ -35,7 +35,7 @@ function updatePlayerDefense(player, dt, events) {
   if (!player.defense) return player;
   const remaining = player.defense.remaining - dt;
   if (remaining > 0) return { ...player, defense: { ...player.defense, remaining } };
-  events.push({ type: 'defenseExpired' });
+  events.push({ type: 'defenseExpired', defenseIndex: player.defense.defenseIndex, hitsAbsorbed: player.defense.hitsAbsorbed });
   return { ...player, defense: null };
 }
 
@@ -54,7 +54,10 @@ function resolveIncomingHit(player, attack, config) {
   let reduction = 0;
   if (defenseSlot) reduction = isMatched ? config.defense.matchReduction : config.defense.mismatchReduction;
   const damage = Math.round(attack.damage * (1 - reduction));
-  return { damage, isMatched, hadDefense: Boolean(defenseSlot), attackTypeIndex: attack.typeIndex };
+  return {
+    damage, rawDamage: attack.damage, isMatched, hadDefense: Boolean(defenseSlot),
+    defenseIndex: player.defense ? player.defense.defenseIndex : null, attackTypeIndex: attack.typeIndex,
+  };
 }
 
 function updateEnemyAttack(state, dt, config, events) {
@@ -63,7 +66,7 @@ function updateEnemyAttack(state, dt, config, events) {
     const gapTimer = enemy.gapTimer - dt;
     if (gapTimer > 0) return { ...state, enemy: { ...enemy, gapTimer } };
     const attack = createAttack(config, enemy.attackCount);
-    events.push({ type: 'attackTelegraph', typeIndex: attack.typeIndex });
+    events.push({ type: 'attackTelegraph', typeIndex: attack.typeIndex, damage: attack.damage });
     return { ...state, enemy: { ...enemy, gapTimer: 0, attack } };
   }
   const previousTimer = enemy.attack.timer;
@@ -74,11 +77,12 @@ function updateEnemyAttack(state, dt, config, events) {
   if (timer > 0) return { ...state, enemy: { ...enemy, attack: { ...enemy.attack, timer } } };
 
   const hit = resolveIncomingHit(state.player, enemy.attack, config);
-  events.push({ type: 'playerHit', ...hit });
   const hp = Math.max(0, state.player.hp - hit.damage);
+  events.push({ type: 'playerHit', ...hit, playerHpAfter: hp });
+  const { defense } = state.player;
   return {
     ...state,
-    player: { ...state.player, hp },
+    player: { ...state.player, hp, defense: defense && { ...defense, hitsAbsorbed: defense.hitsAbsorbed + 1 } },
     enemy: { ...enemy, attack: null, attackCount: enemy.attackCount + 1, gapTimer: config.enemyAttacks.gapSeconds },
   };
 }
@@ -111,13 +115,15 @@ OCC.applyFire = function applyFire(state, weaponIndex, power, config) {
   const isResisted = config.enemyDefenses[state.enemy.defenseIndex].resists === weapon.id;
   const baseDamage = weapon.damage[power];
   const damage = Math.round(isResisted ? baseDamage * (1 - config.enemy.resistReduction) : baseDamage);
-  const events = [{ type: 'enemyHit', weaponIndex, power, damage, isResisted }];
-  const next = { ...state, enemy: { ...state.enemy, hp: Math.max(0, state.enemy.hp - damage) } };
+  const hp = Math.max(0, state.enemy.hp - damage);
+  const events = [{ type: 'enemyHit', weaponIndex, power, damage, baseDamage, isResisted, enemyHpAfter: hp }];
+  const next = { ...state, enemy: { ...state.enemy, hp } };
   return { state: withOutcome(next, events), events };
 };
 
 OCC.applyDefend = function applyDefend(state, defenseIndex, config) {
   const remaining = config.defense.slots[defenseIndex].durationSeconds;
-  const next = { ...state, player: { ...state.player, defense: { defenseIndex, remaining } } };
-  return { state: next, events: [{ type: 'defenseRaised', defenseIndex }] };
+  const replacedRemaining = state.player.defense ? state.player.defense.remaining : 0;
+  const next = { ...state, player: { ...state.player, defense: { defenseIndex, remaining, hitsAbsorbed: 0 } } };
+  return { state: next, events: [{ type: 'defenseRaised', defenseIndex, replacedRemaining }] };
 };

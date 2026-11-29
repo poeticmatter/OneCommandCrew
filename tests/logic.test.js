@@ -80,3 +80,20 @@ test('reducing enemy hp to zero wins the run', () => {
   const { state } = OCC.applyFire(combat, 0, 0, config);
   assert.strictEqual(state.outcome, 'won');
 });
+
+test('run log reports damage prevented by player shields and by enemy resists', () => {
+  global.document = undefined;
+  require('../js/layout.js');
+  require('../js/run-log.js');
+  let runLog = OCC.createRunLog();
+  runLog = OCC.recordRunEntry(runLog, 1, {
+    type: 'playerHit', rawDamage: 10000, damage: 2500, isMatched: true, hadDefense: true, defenseIndex: 0, attackTypeIndex: 0, playerHpAfter: 1,
+  });
+  runLog = OCC.recordRunEntry(runLog, 2, {
+    type: 'enemyHit', weaponIndex: 0, power: 3, damage: 18000, baseDamage: 60000, isResisted: true, enemyHpAfter: 1,
+  });
+  const combat = { ...OCC.createCombat(config), outcome: 'lost', elapsed: 2 };
+  const text = OCC.formatRunLog(runLog, combat, { config, backMode: 'slot' });
+  assert.match(text, /You prevented \(shields\): 7,500/);
+  assert.match(text, /Enemy resist prevented:\s+42,000/);
+});

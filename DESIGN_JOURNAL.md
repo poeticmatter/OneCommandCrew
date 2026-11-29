@@ -178,3 +178,13 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** Step tick whose pitch rises along the wheel (higher when tense); selection pop + slot/wheel punch; weapon shots that travel then hit, with particle burst, shake and number pop scaled by power; resisted hits are grey and dull; incoming hit streak with big red flash/shake, or a teal "BLOCKED" pop; countdown beeps every second, louder and red-pulsing in the last 3 s, with a red vignette; HP bars ease down; synthesized WebAudio sound (no assets).
 - **By:** CLAUDE
 - **Notes:** Implements Starlight's feel list (HUMAN spec); the specific treatments are Claude's.
+
+### 2026-11-29 10:52 — [DEV] — End-of-run log with summary stats
+- **Decision:** After each run, show a full copy-pasteable log with summary statistics, including damage prevented by the player's shields and damage the enemy prevented with its defenses.
+- **By:** HUMAN
+- **Notes:** Starlight's request (playtest tool).
+
+### 2026-11-29 10:52 — [DEV] — Run log contents and presentation (FOR REVIEW)
+- **Decision:** Log panel (text box + COPY LOG button) over the lower half of the end screen; also printed to the browser console. Tapping the panel doesn't restart; tapping above it does. Stats: result, time, hull left, settings used; offense (damage dealt, shots, resisted shots, enemy-prevented damage, average per shot, shots per power slot, per-weapon totals); defense (incoming raw, taken, prevented by shields split into matched / wrong / no shield, shields raised per type, expired unused, replaced early); tempo (actions per minute, average time in a sub-wheel before acting, tapped vs auto backs, DPS). Full timestamped event log (wheel entries, backs, fires, shields, telegraphs, hits, enemy defense swaps).
+- **By:** CLAUDE
+- **Notes:** The panel uses a real button, which breaks the one-button rule on the end screen. Fine as a playtest tool; decide whether it stays in the jam build.

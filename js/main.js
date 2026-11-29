@@ -20,7 +20,7 @@ window.OCC = window.OCC || {};
     config, wheels, sfx: OCC.createSfx(),
     screen: 'title', // 'title' | 'playing' | 'over'
     time: 0, screenTimer: 0, endDelay: 0,
-    nav: OCC.createNav(), combat: OCC.createCombat(config), effects: OCC.createEffects(),
+    nav: OCC.createNav(), combat: OCC.createCombat(config), effects: OCC.createEffects(), runLog: OCC.createRunLog(),
     displayEnemyHp: config.enemy.maxHp, displayEnemyHpTarget: config.enemy.maxHp,
     displayPlayerHp: config.player.maxHp, displayPlayerHpTarget: config.player.maxHp,
   };
@@ -34,6 +34,25 @@ window.OCC = window.OCC || {};
     game.endDelay = 0;
     game.screen = 'playing';
     game.screenTimer = 0;
+    game.runLog = OCC.createRunLog();
+    const { enemy } = game.combat;
+    recordEntries([
+      { type: 'enemyDefenseSwap', defenseIndex: enemy.defenseIndex },
+      { type: 'attackTelegraph', typeIndex: enemy.attack.typeIndex, damage: enemy.attack.damage },
+    ]);
+    OCC.hideRunLogPanel();
+  }
+
+  function recordEntries(entries) {
+    entries.forEach((entry) => {
+      game.runLog = OCC.recordRunEntry(game.runLog, game.combat.elapsed, entry);
+    });
+  }
+
+  function showRunLog() {
+    const text = OCC.formatRunLog(game.runLog, game.combat, { config, backMode });
+    console.log(text);
+    OCC.showRunLogPanel(text);
   }
 
   function performAction(slot) {
@@ -55,12 +74,15 @@ window.OCC = window.OCC || {};
     game.effects.wheelPunch = 1;
     if (action.kind === 'back') {
       game.sfx.back();
+      recordEntries([{ type: 'back' }]);
       return;
     }
     game.sfx.select();
+    if (action.kind === 'enter') recordEntries([{ type: 'enter', wheelTitle: wheels[action.target].title }]);
     const result = performAction(action);
     if (!result) return;
     game.combat = result.state;
+    recordEntries(result.events);
     OCC.playCombatFeedback(result.events, game);
   }
 
@@ -68,10 +90,12 @@ window.OCC = window.OCC || {};
     if (!game.combat.outcome) {
       const navResult = OCC.updateNav(game.nav, wheels, dt, wheelConfig);
       game.nav = navResult.nav;
+      recordEntries(navResult.events.filter((event) => event === 'autoBack').map(() => ({ type: 'autoBack' })));
       OCC.playNavFeedback(navResult.events, game);
     }
     const combatResult = OCC.updateCombat(game.combat, dt, config);
     game.combat = combatResult.state;
+    recordEntries(combatResult.events.filter((event) => event.type !== 'countdownTick'));
     OCC.playCombatFeedback(combatResult.events, game);
 
     if (game.combat.outcome) {
@@ -79,6 +103,7 @@ window.OCC = window.OCC || {};
       if (game.endDelay >= END_SCREEN_DELAY_SECONDS) {
         game.screen = 'over';
         game.screenTimer = 0;
+        showRunLog();
       }
     }
   }
@@ -113,6 +138,8 @@ window.OCC = window.OCC || {};
       subtitle: isWin ? `Victory in ${timeText}` : `Survived ${timeText}`,
       lines: [`Enemy hull left: ${OCC.formatNumber(game.combat.enemy.hp)}`],
       color: isWin ? '#2fd18a' : '#ff3b3b', time: view.time,
+      // Raised so the run-log panel can sit across the lower half.
+      titleY: 150, tapY: 560,
     });
   }
 

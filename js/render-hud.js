@@ -146,12 +146,12 @@ OCC.drawOverlayEffects = function drawOverlayEffects(ctx, view, size) {
   drawFlashes(ctx, view.effects, size);
 };
 
-OCC.drawMessageScreen = function drawMessageScreen(ctx, size, { title, subtitle, lines, color, time }) {
+OCC.drawMessageScreen = function drawMessageScreen(ctx, size, { title, subtitle, lines, color, time, titleY = 480, tapY = 1000 }) {
   ctx.fillStyle = 'rgba(5,6,13,0.82)';
   ctx.fillRect(0, 0, size.width, size.height);
-  OCC.drawText(ctx, title, 360, 480, { size: 72, color });
-  OCC.drawText(ctx, subtitle, 360, 560, { size: 30, color: '#e8ecff', weight: 700 });
-  lines.forEach((line, i) => OCC.drawText(ctx, line, 360, 660 + i * 44, { size: 24, color: '#aab2d4', weight: 600 }));
+  OCC.drawText(ctx, title, 360, titleY, { size: 72, color });
+  OCC.drawText(ctx, subtitle, 360, titleY + 80, { size: 30, color: '#e8ecff', weight: 700 });
+  lines.forEach((line, i) => OCC.drawText(ctx, line, 360, titleY + 170 + i * 44, { size: 24, color: '#aab2d4', weight: 600 }));
   const alpha = 0.6 + Math.sin(time * 4) * 0.3;
-  OCC.drawText(ctx, 'TAP TO START', 360, 1000, { size: 36, color: `rgba(255,255,255,${alpha})` });
+  OCC.drawText(ctx, 'TAP TO START', 360, tapY, { size: 36, color: `rgba(255,255,255,${alpha})` });
 };
