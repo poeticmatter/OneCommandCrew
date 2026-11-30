@@ -15,7 +15,7 @@ const ctx = new Proxy({}, {
   get: (target, key) => (key in target ? target[key] : (key === 'createRadialGradient' ? () => gradient : noop)),
   set: (target, key, value) => { target[key] = value; return true; },
 });
-const element = () => ({ getContext: () => ctx, addEventListener: noop, classList: { add: noop, remove: noop }, focus: noop, select: noop });
+const element = () => ({ getContext: () => ctx, addEventListener: noop, contains: () => false, classList: { add: noop, remove: noop }, focus: noop, select: noop });
 const listeners = {};
 let now = 0;
 let frameCallback = null;
@@ -38,7 +38,7 @@ class OldSafariAudioContext {
 const sandbox = {
   AudioContext: OldSafariAudioContext, Float32Array, Promise,
   console: { log: (text) => logs.push(text), warn: noop, error: (...args) => { errorsLogged.push(args.map(String).join(' ')); console.error(...args); } },
-  document: { getElementById: element },
+  document: { getElementById: element, addEventListener: noop },
   location: { search: '?dev=1' }, // dev mode prints the full run log, which the coverage line reads
   performance: { now: () => now },
   requestAnimationFrame: (callback) => { frameCallback = callback; },

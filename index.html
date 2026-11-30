@@ -6,17 +6,25 @@
   <title>One Command Crew</title>
   <style>
     html, body {
-      margin: 0; height: 100%; background: #03040b; /* matches THEME.palette.pageBackground */ overflow: hidden;
+      margin: 0; height: 100%; height: 100dvh; background: #03040b; /* matches THEME.palette.pageBackground */ overflow: hidden;
       touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+      /* iOS: no long-press callout/magnifier — it would cancel the touch and end a Deploy/Salvage hold early. */
+      -webkit-touch-callout: none;
       font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
     }
     body { display: flex; align-items: center; justify-content: center; }
-    /* Letterboxed 9:16 canvas that fills as much of the screen as it can. */
-    #game { width: min(100vw, calc(100vh * 9 / 16)); height: min(100vh, calc(100vw * 16 / 9)); display: block; }
+    /* Letterboxed 9:16 canvas that fills as much of the screen as it can. 100dvh (where supported) is the visible
+       height on iOS Safari; plain 100vh includes the area under the toolbar and cuts the bottom of the game off. */
+    #game {
+      width: min(100vw, calc(100vh * 9 / 16)); height: min(100vh, calc(100vw * 16 / 9));
+      width: min(100vw, calc(100dvh * 9 / 16)); height: min(100dvh, calc(100vw * 16 / 9));
+      display: block; touch-action: none; cursor: pointer;
+    }
     /* End-of-run log: sits over the lower half of the game area. */
     #run-log-panel {
       position: fixed; left: 50%; bottom: 2vh; transform: translateX(-50%);
       width: min(94vw, calc(100vh * 9 / 16 * 0.94)); height: 50vh;
+      width: min(94vw, calc(100dvh * 9 / 16 * 0.94)); height: 50dvh;
       display: none; flex-direction: column; gap: 8px; touch-action: auto;
     }
     #run-log-panel.is-visible { display: flex; }
@@ -36,6 +44,7 @@
     <textarea id="run-log-text" readonly spellcheck="false"></textarea>
     <button id="run-log-copy" type="button">COPY LOG</button>
   </div>
+  <script src="js/app/debug-overlay.js"></script>
   <script src="js/game/config.js"></script>
   <script src="js/game/format.js"></script>
   <script src="js/game/wheels.js"></script>

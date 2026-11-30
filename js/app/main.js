@@ -337,6 +337,20 @@ window.OCC = window.OCC || {};
     drawErrorNotice();
   }
 
+  // iOS: stop touches turning into scrolling, zooming, text selection or the long-press callout (any of which can
+  // cancel a hold). Listeners are explicitly non-passive (iOS makes document-level touch listeners passive otherwise).
+  // Pointer events below still fire, so taps and holds are unaffected. The dev-mode log panel keeps normal touch.
+  const runLogPanel = document.getElementById('run-log-panel');
+  const blockTouchGesture = (event) => {
+    if (runLogPanel && runLogPanel.contains(event.target)) return;
+    event.preventDefault();
+  };
+  ['touchstart', 'touchmove'].forEach((type) => {
+    canvas.addEventListener(type, blockTouchGesture, { passive: false });
+    document.addEventListener(type, blockTouchGesture, { passive: false });
+  });
+
+  // Input listens on the whole window so the letterbox bars around the canvas count as "tap anywhere" too.
   window.addEventListener('pointerdown', (event) => {
     event.preventDefault();
     onPress();
