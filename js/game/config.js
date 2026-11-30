@@ -23,17 +23,20 @@ OCC.CONFIG = {
   // Energy: each untouched COMMAND section stores 1 energy; any Energy action spends all of it.
   // Bonuses follow curve(e) = 1 - (1 - stepFraction)^e, which rises fast at first and never reaches 1.
   energy: {
-    // Sweet spot = a band leading up to the middle of each Energy slot. A tap there multiplies the action's power:
-    // ×sweetSpotMinMultiplier where the band starts, rising to ×sweetSpotMaxMultiplier at the middle.
-    // Anywhere else, including just past the middle, is ×1. Every Energy action spends all stored energy.
+    // Sweet spot = a band leading up to the middle of each Energy slot. Its strength goes from
+    // ×sweetSpotMinMultiplier where the band starts to ×sweetSpotMaxMultiplier at the middle (×1 elsewhere,
+    // including just past the middle). Shield: pool added × that multiplier. Laser and Railgun use the same
+    // strength (as a 0..1 fraction) for sweeps and system-hit chance. Every Energy action spends all stored energy.
     perfectRampFraction: 0.15,
     sweetSpotMinMultiplier: 1.1,
     sweetSpotMaxMultiplier: 2.5,
     // A tap within this fraction of the band's end (the middle) counts as PERFECT.
     perfectTolerance: 0.03,
-    // Laser also sweeps the field: destroys 1 enemy missile/drone, +1 per sweepEnergyPerTarget energy (missiles first).
-    laser: { baseDamage: 12000, maxBonusMultiplier: 3, stepFraction: 0.3, sweepEnergyPerTarget: 2 },
-    railgun: { hullDamage: 8000, systemDamage: 50000, baseSystemChance: 0.25, maxSystemChance: 0.95, stepFraction: 0.35 },
+    // Energy raises damage (Laser and Railgun). The sweet spot raises the special effect instead:
+    // Laser sweeps 1 enemy missile/drone, up to 1 + maxExtraSweeps at the band's peak (missiles first);
+    // Railgun's chance to also hit the exposed system rises from baseSystemChance to maxSystemChance at the peak.
+    laser: { baseDamage: 12000, maxBonusMultiplier: 3, stepFraction: 0.3, maxExtraSweeps: 4 },
+    railgun: { hullDamage: 8000, systemDamage: 32000, maxBonusMultiplier: 3, stepFraction: 0.3, baseSystemChance: 0.25, maxSystemChance: 0.95 },
     // Shield = an absorb pool that never expires. Raising one adds to the pool (up to poolCapacity).
     // It blocks fullLaserReduction × (pool / poolCapacity) of each laser hit, so it weakens as it soaks damage;
     // whatever it blocks comes out of the pool. Missiles are blocked at missileShare of the laser rate.

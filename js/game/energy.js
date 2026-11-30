@@ -16,14 +16,28 @@ OCC.laserDamageFor = function laserDamageFor(energySpent, energyConfig) {
   return Math.round(laser.baseDamage * (1 + laser.maxBonusMultiplier * curve(energySpent, laser.stepFraction)));
 };
 
-// Laser sweep: 1 enemy missile/drone, +1 per sweepEnergyPerTarget energy.
-OCC.laserSweepCountFor = function laserSweepCountFor(energySpent, energyConfig) {
-  return 1 + Math.floor(energySpent / energyConfig.laser.sweepEnergyPerTarget);
+// Railgun damage scales with energy like the laser's; hull and system damage scale together.
+OCC.railgunDamageFor = function railgunDamageFor(energySpent, energyConfig) {
+  const railgun = energyConfig.railgun;
+  const scale = 1 + railgun.maxBonusMultiplier * curve(energySpent, railgun.stepFraction);
+  return { hullDamage: Math.round(railgun.hullDamage * scale), systemDamage: Math.round(railgun.systemDamage * scale) };
 };
 
-OCC.railgunSystemChanceFor = function railgunSystemChanceFor(energySpent, energyConfig) {
+// Sweet-spot strength as 0..1: 0 outside the band, a little at its start, 1 at the middle.
+OCC.sweetSpotStrength = function sweetSpotStrength(positionInSlot, energyConfig) {
+  const multiplier = OCC.sweetSpotMultiplier(positionInSlot, energyConfig);
+  return (multiplier - 1) / (energyConfig.sweetSpotMaxMultiplier - 1);
+};
+
+// Laser sweep: 1 enemy missile/drone, plus up to maxExtraSweeps from the sweet spot.
+OCC.laserSweepCountFor = function laserSweepCountFor(sweetStrength, energyConfig) {
+  return 1 + Math.round(energyConfig.laser.maxExtraSweeps * sweetStrength);
+};
+
+// Railgun's chance to also hit the exposed system rises with the sweet spot.
+OCC.railgunSystemChanceFor = function railgunSystemChanceFor(sweetStrength, energyConfig) {
   const railgun = energyConfig.railgun;
-  return between(railgun.baseSystemChance, railgun.maxSystemChance, energySpent, railgun.stepFraction);
+  return railgun.baseSystemChance + (railgun.maxSystemChance - railgun.baseSystemChance) * sweetStrength;
 };
 
 // Pool added by raising a shield with this much energy (diminishing returns).
@@ -83,13 +97,13 @@ OCC.isPerfectTap = function isPerfectTap(positionInSlot, energyConfig) {
   return closeness !== null && closeness >= 1 - energyConfig.perfectTolerance;
 };
 
-// What each Energy action would do right now with the stored energy (for slot previews).
+// What each Energy action would do right now with the stored energy, outside the sweet spot (for slot previews).
 OCC.energyPreview = function energyPreview(combat, energyConfig) {
   const energy = combat.player.energy;
   const raised = OCC.raiseShield(combat.player.shield, energy, energyConfig);
   return {
-    laser: { damage: OCC.laserDamageFor(energy, energyConfig), sweepCount: OCC.laserSweepCountFor(energy, energyConfig) },
-    railgun: { systemChance: OCC.railgunSystemChanceFor(energy, energyConfig) },
+    laser: { damage: OCC.laserDamageFor(energy, energyConfig) },
+    railgun: OCC.railgunDamageFor(energy, energyConfig),
     shield: { laserReductionAfter: OCC.shieldReduction(raised, 'laser', energyConfig) },
   };
 };

@@ -52,7 +52,7 @@ for (let frame = 0; frame < frames; frame++) {
 if (process.argv.includes('--print-log')) console.log(logs[0] || '(no run finished)');
 // Which code paths the random play reached, across every finished run.
 const COVERAGE_MARKERS = {
-  laser: 'LASER →', railgun: 'RAILGUN →', shield: 'SHIELD pool', sweetSpot: 'SWEET SPOT ×', missile: '× MISSILE',
+  laser: 'LASER →', railgun: 'RAILGUN →', shield: 'SHIELD pool', sweetSpot: 'SWEET SPOT', missile: '× MISSILE',
   drones: '× INTERCEPTORS', disruptorLatched: 'disruptor jams', collect: 'release COLLECT', ammo: 'release BUILDAMMO',
   repair: 'release REPAIR', upgrade: 'UPGRADE (', energy: 'energy +1', autoRelease: 'auto-release', tutorialStep: 'tutorial step', tutorialDone: 'tutorial finished', tutorialSkipped: 'tutorial skipped', tutorialDetour: 'tutorial correction',
 };

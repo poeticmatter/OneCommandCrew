@@ -88,12 +88,22 @@ test('each extra energy adds less laser damage than the one before', () => {
   assert.ok(at(1) - at(0) > at(2) - at(1));
 });
 
-test('a tap at the middle of the slot does ×2.5 damage and still spends all energy', () => {
+test('a sweet-spot laser sweeps more but does the same damage, and still spends all energy', () => {
   const plain = OCC.applyEnergyAction(withPlayer({ energy: 4 }), 'laser', 0.9, config).events.find((event) => event.type === 'playerFire');
   const { state, events } = OCC.applyEnergyAction(withPlayer({ energy: 4 }), 'laser', OCC.sweetSpotRange(config.energy).peak, config);
   const boosted = events.find((event) => event.type === 'playerFire');
-  assert.ok(Math.abs(boosted.damage - plain.damage * 2.5) <= 1);
+  assert.strictEqual(boosted.damage, plain.damage);
+  assert.strictEqual(boosted.sweepCount, 1 + config.energy.laser.maxExtraSweeps);
+  assert.strictEqual(plain.sweepCount, 1);
   assert.strictEqual(state.player.energy, 0);
+});
+
+test('energy raises railgun damage; the sweet spot raises its system-hit chance', () => {
+  const low = OCC.railgunDamageFor(0, config.energy);
+  assert.strictEqual(low.systemDamage, 32000);
+  assert.ok(OCC.railgunDamageFor(3, config.energy).systemDamage > low.systemDamage);
+  assert.strictEqual(OCC.railgunSystemChanceFor(0, config.energy), config.energy.railgun.baseSystemChance);
+  assert.ok(Math.abs(OCC.railgunSystemChanceFor(1, config.energy) - config.energy.railgun.maxSystemChance) < 1e-9);
 });
 
 test('the sweet spot starts at ×1.1, rises toward the middle, and is ×1 just past it', () => {
@@ -144,11 +154,12 @@ test('a raised shield does not expire on its own', () => {
   assert.strictEqual(OCC.updateCombat(quiet, 30, config).state.player.shield.pool, 10000);
 });
 
-test('the laser sweeps enemy missiles off the field', () => {
+test('a sweet-spot laser sweeps enemy missiles off the field', () => {
   let state = fresh();
   state = OCC.createMissile(state, { owner: 'enemy', damage: 3500, systemShare: 0, flightSeconds: 3 });
   state = OCC.createMissile(state, { owner: 'enemy', damage: 3500, systemShare: 0, flightSeconds: 3 });
-  const { state: after } = OCC.applyEnergyAction({ ...state, player: { ...state.player, energy: 2 } }, 'laser', 0.9, config);
+  const peak = OCC.sweetSpotRange(config.energy).peak;
+  const { state: after } = OCC.applyEnergyAction(state, 'laser', peak, config);
   assert.strictEqual(after.missiles.filter((missile) => missile.owner === 'enemy').length, 0);
 });
 
@@ -173,14 +184,10 @@ test('railgun always damages the hull, even when it misses the system', () => {
   try {
     const { events } = OCC.applyEnergyAction(fresh(), 'railgun', 0.9, config);
     const fire = events.find((event) => event.type === 'playerFire');
-    assert.ok(!fire.isSystemHit && fire.hullDamage === config.energy.railgun.hullDamage);
+    assert.ok(!fire.isSystemHit && fire.hullDamage === OCC.railgunDamageFor(0, config.energy).hullDamage);
   } finally {
     Math.random = original;
   }
-});
-
-test('more energy raises the railgun system-hit chance', () => {
-  assert.ok(OCC.railgunSystemChanceFor(4, config.energy) > OCC.railgunSystemChanceFor(0, config.energy));
 });
 
 // --- Deploy -----------------------------------------------------------------
@@ -371,7 +378,6 @@ test('slot previews come from the same rules the actions use', () => {
   const { events } = OCC.applyEnergyAction(combat, 'laser', 0.9, config);
   const fire = events.find((event) => event.type === 'playerFire');
   assert.strictEqual(preview.laser.damage, fire.damage);
-  assert.strictEqual(preview.laser.sweepCount, fire.sweepCount);
 });
 
 test('a perfect sweet-spot tap is flagged by the game, not guessed by the UI', () => {

@@ -37,12 +37,13 @@ const SALVAGE_RESULTS = {
 const ENTRY_FORMATTERS = {
   enter: (entry) => `enter ${entry.wheelId.toUpperCase()}`,
   energyCharged: (entry) => `energy +1 (idle section) → ${OCC.formatEnergy(entry.energy)}`,
-  energySpent: (entry) => `${entry.actionId.toUpperCase()} at ${OCC.formatEnergy(entry.storedEnergy)} energy${entry.multiplier > 1 ? ` — SWEET SPOT ×${entry.multiplier.toFixed(2)}${entry.isPerfect ? ' PERFECT' : ''}` : ''}`,
+  energySpent: (entry) => `${entry.actionId.toUpperCase()} at ${OCC.formatEnergy(entry.storedEnergy)} energy${entry.multiplier > 1 ? ` — SWEET SPOT ${pct(entry.sweetStrength)}${entry.isPerfect ? ' PERFECT' : ''}` : ''}`,
   playerFire: (entry) => {
+    const sweepPart = entry.weaponId === 'laser' ? `, sweeps ${entry.sweepCount}` : '';
     const systemPart = entry.weaponId === 'railgun'
       ? (entry.isSystemHit ? `, SYSTEM HIT ${n(entry.systemDamage)} to ${entry.systemId}` : ', no system hit') + ` (chance ${pct(entry.systemChance)})`
       : '';
-    return `  ${entry.weaponId.toUpperCase()} → hull ${n(entry.hullDamage)}${systemPart}  | enemy hull ${n(entry.hullAfter)}`;
+    return `  ${entry.weaponId.toUpperCase()} → hull ${n(entry.hullDamage)}${sweepPart}${systemPart}  | enemy hull ${n(entry.hullAfter)}`;
   },
   shieldRaised: (entry) => `  SHIELD pool ${n(entry.poolBefore)} → ${n(entry.poolAfter)}: ${pct(entry.laserReduction)} vs lasers, ${pct(entry.missileReduction)} vs missiles`,
   shieldBroken: () => 'shield broken',
@@ -127,9 +128,8 @@ function summarizeEnergy(entries, durationSeconds) {
     const list = of(spends, (entry) => entry.actionId === actionId);
     const average = list.length ? (sum(list, (entry) => entry.storedEnergy) / list.length).toFixed(1) : '—';
     const sweet = of(list, (entry) => entry.multiplier > 1);
-    const averageMultiplier = sweet.length ? `avg ×${(sum(sweet, (entry) => entry.multiplier) / sweet.length).toFixed(2)}` : '';
     const perfect = of(list, (entry) => entry.isPerfect).length;
-    return row(`  ${actionId}:`, `${list.length} uses, avg ${average} energy, ${sweet.length} sweet-spot taps ${averageMultiplier} (${perfect} perfect)`);
+    return row(`  ${actionId}:`, `${list.length} uses, avg ${average} energy, ${sweet.length} sweet-spot taps (${perfect} perfect)`);
   };
   return [
     row('Energy stored (idle sections):', `${charges}  (${(charges / Math.max(1, durationSeconds / 60)).toFixed(1)} per minute)`),

@@ -36,7 +36,7 @@
 
     wheels: {
       main: { title: 'COMMAND', color: '#ecf6ff', hint: 'wait = energy' },
-      energy: { title: 'ENERGY', color: '#ffd54a', hint: 'band = ×2.5' },
+      energy: { title: 'ENERGY', color: '#ffd54a', hint: 'band = bonus' },
       deploy: { title: 'DEPLOY', color: '#ffb833', hint: 'hold = more' },
       salvage: { title: 'SALVAGE', color: '#3cf0ff', hint: 'hold' },
     },

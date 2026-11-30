@@ -47,7 +47,7 @@
         color: isPerfect ? OCC.THEME.palette.white : OCC.THEME.energy,
         width: isPerfect ? 8 : 5, life: 0.45,
       });
-      const text = `${isPerfect ? 'PERFECT ' : ''}×${event.multiplier.toFixed(1)}`;
+      const text = isPerfect ? 'PERFECT' : 'SWEET SPOT';
       OCC.addPop(game.effects, {
         x: center.x, y: center.y + OCC.LAYOUT.wheelOuterRadius * 0.55,
         text,

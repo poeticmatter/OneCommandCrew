@@ -851,3 +851,13 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** Same band as before (15% of the slot leading up to its middle): ×1.1 at the band's start rising linearly to ×2.5 at the middle; ×1 elsewhere, including just past the middle. Laser: damage × (sweep count unchanged). Railgun: hull and system damage × (system-hit chance unchanged). Shield: pool added ×, still capped at pool capacity. PERFECT = within 3% of the middle. Every Energy action spends all stored energy. Texts updated: tutorial SWEET SPOT ("Tap on the bright band for more power: up to ×2.5 right at its end."), Energy wheel hint "band = ×2.5", title legend, pop "×2.3" / "PERFECT ×2.5".
 - **By:** CLAUDE
 - **Notes:**
+
+### 2026-11-30 09:55 — [DESIGN] — Railgun 32,000 to systems; energy = damage, sweet spot = special effect
+- **Decision:** Railgun base damage to systems is 32,000. Swap what energy and the sweet spot do: for the Railgun the sweet spot gives accuracy (system-hit chance) and energy increases damage; for the Laser the sweet spot increases sweeps and energy increases damage.
+- **By:** HUMAN
+- **Notes:** Shield unchanged (energy and sweet spot both grow the pool added).
+
+### 2026-11-30 09:55 — [DESIGN] — Swap details (FOR REVIEW)
+- **Decision:** Railgun damage (hull 8,000 and system 32,000) scales with energy on the same curve as the Laser (up to ×4, step 0.3). Sweet-spot strength runs 0 → 1 across the band (a little at its start, full at the middle). Railgun system-hit chance: 25% outside the band → 95% at the middle. Laser sweeps: 1 outside the band → 5 at the middle (1 + 4 × strength, rounded). Slot previews: Laser shows its damage, Railgun "SYS <system damage>". Sweet-spot pop now says "SWEET SPOT" / "PERFECT". Tutorial SWEET SPOT text: "Tap on the bright band for a bonus: more sweeps, better aim, bigger shields. Best right at its end." Energy wheel hint "band = bonus".
+- **By:** CLAUDE
+- **Notes:**

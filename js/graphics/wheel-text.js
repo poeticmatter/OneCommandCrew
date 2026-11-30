@@ -9,8 +9,8 @@
 
   function energySubLabel(slot, view) {
     const preview = OCC.energyPreview(view.combat, view.config.energy);
-    if (slot.actionId === 'laser') return `${OCC.formatNumber(preview.laser.damage)} · ✕${preview.laser.sweepCount}`;
-    if (slot.actionId === 'railgun') return `SYS ${percent(preview.railgun.systemChance)}`;
+    if (slot.actionId === 'laser') return OCC.formatNumber(preview.laser.damage);
+    if (slot.actionId === 'railgun') return `SYS ${OCC.formatNumber(preview.railgun.systemDamage)}`;
     return `→ ${percent(preview.shield.laserReductionAfter)}`;
   }
 
