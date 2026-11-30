@@ -155,7 +155,7 @@
       statusText = `OFF ${system.offlineTimer.toFixed(0)}s`;
       statusColor = palette.muted;
     } else if (isPoweringUp) {
-      statusText = 'OFFLINE';
+      statusText = 'STANDBY';
       statusColor = palette.textDim;
     } else if (isJammed) {
       statusText = `JAM ${system.disruptedTimer.toFixed(1)}`;

@@ -948,3 +948,9 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** Statistics card rows (colored like the popups): damage dealt, biggest hit, systems knocked out, perfect taps, damage blocked by shields, missiles shot down, materials collected, damage taken, upgrades taken; header TARGET DOWN / HULL BREACHED, run time, and "Dreadnought hull left: N%" on a loss. Prompts: "TAP TO SEE THE BATTLEFIELD", then "TAP TO PLAY AGAIN" with "HOLD FOR TUTORIAL". Dev mode = add ?dev=1 to the URL: the full run log goes to the console at the end and the copy panel appears on the aftermath view (so it doesn't cover the card). During the tutorial the enemy collars read "OFFLINE" with an empty ring; when the tutorial ends, "ENEMY SYSTEMS ONLINE" pops. Each system's charge ring now tracks the length of its current countdown (so the longer opening countdowns fill correctly). Statistics are computed in js/game/player-stats.js; graphics only draws them.
 - **By:** CLAUDE
 - **Notes:** Checked in headless Edge (win card, loss card, aftermath). The smoke test now runs in dev mode so its coverage line can read the log.
+
+### 2026-11-30 11:12 — [DEV] — Tutorial hold reads STANDBY
+- **Decision:** While the tutorial holds the enemy's systems, their collars read "STANDBY" (not "OFFLINE", which means a destroyed system).
+- **By:** HUMAN-CHOSE
+- **Options considered:** OFFLINE / **STANDBY (chosen)** — raised by Claude.
+- **Notes:**
