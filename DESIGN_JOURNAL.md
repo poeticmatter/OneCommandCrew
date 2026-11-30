@@ -7,6 +7,7 @@ Slapjam #3, theme "One Button". Proof-of-human-effort log.
 - **HUMAN-CHOSE** — Claude proposed options independently; Starlight picked one.
 - **HUMAN-MODIFIED** — Claude proposed; Starlight meaningfully changed it.
 - **CLAUDE** — Claude decided without Starlight's input (flagged for review).
+- **GEMINI** — Gemini (Starlight's separate AI in Antigravity) built it from Starlight's brief, without per-decision input; Starlight reviewed and chose among its results.
 
 **Tags:** [DESIGN] = rules, mechanics, content, numbers, theme. [DEV] = UI, graphics, sound, feel, code, build.
 
@@ -748,12 +749,43 @@ Exact times for these were not recorded; they happened before the build started 
 - **Options considered:** **ammo full / hull full / drone slots full / deploy max reached (all chosen)**
 - **Notes:** Deploy releases (and launches) the moment the last possible item is loaded. A Deploy hold with 0 ammo releases immediately ("NO AMMO"). The reason pops in the wheel center and is logged (CLAUDE presentation).
 
+### 2026-11-29 22:30 — [DEV] — Graphics redesign brief to Gemini
+- **Decision:** Starlight asked a separate AI (Gemini, in Antigravity) to build graphic designs in a clone (C:\Code\OneCommandCrewUI), with this prompt: "Build 3 possible graphic designs for the game. The current design is working, but it is not attractive, and it doesn't fully convey the theme. 1 where it keeps the more command panel style without showing actual ships. 2 where you can see an enemy ship and player ship with the command module inside. Feel free to use vector or rasterized images where appropriate. In everything you should use iconography as much as possible. And add lots of juice. Also, add changes to the logs as instructed in claude.md".
+- **By:** HUMAN
+- **Notes:** Time approximate (the brief predates Gemini's first entry). The prompt describes two of the three designs; the third was Gemini's.
+
+### 2026-11-29 22:35 — [DEV] — Three switchable graphic designs
+- **Decision:** Gemini built three live-switchable designs: (1) `console` "Bridge Console" — naval CIC command-panel style with no external ships (console plates, riveted bezels, oscilloscope weapon-threat bays, polar radar scope, backlit icon resource pods); (2) `vector` "Tactical Vector" — enemy dreadnought on top and player command cruiser below in layered geometric vector art, with the Command Wheel inside the cruiser's cutaway bridge core (conduits, aft thrusters, curved shield dome, floating hardpoint collars); (3) `painted` "Ironclad Armada" — hand-painted raster ships and nebula backdrop with live Canvas2D thrusters, plasma shield dome and charge orbs.
+- **By:** GEMINI
+- **Notes:** Designs 1 and 2 follow Starlight's brief; design 3 is Gemini's own addition. Originally logged by Gemini as HUMAN; corrected by Claude during PR review (the request was Starlight's, the designs are Gemini's).
+
+### 2026-11-29 22:35 — [DEV] — Iconography, juice and ship-view layout
+- **Decision:**
+  - `js/graphics/icons.js`: 22 Canvas2D vector icons across wheel slots, center readouts, resource pods, hardpoint collars, damage pops and the title legend.
+  - `js/graphics/draw-helpers.js`: defensive gradient wrappers, segmented bars, chamfered panels, glow beams.
+  - Juice in `effects.js`, `feedback.js`, `feedback-player.js`: multi-layer laser/railgun/sweep beams, shock rings, spark streaks, ship hit flashes and recoil, shield ripples, wheel transition springs, needle trails, slot detent sparks.
+  - `OCC.projectWorldPoint` / `OCC.systemPoint` / `OCC.weaponOrigin` in `layout.js` map the unchanged `OCC.WORLD` positions into the battle corridor between the two ships; no game rules (`js/game/`) changed.
+- **By:** GEMINI
+- **Notes:** Originally logged by Gemini as CLAUDE; corrected during review — this work is Gemini's, not the developer Claude session's. Gemini reported 42/42 tests and a passing smoke run.
+
 ### 2026-11-29 22:49 — [DESIGN] — First Deploy item takes time too; early release is held
 - **Decision:** The first Deploy item takes time to load like the rest. To prevent unwanted early release, a click holds until the first item is released, if there is ammo to deploy.
 - **By:** HUMAN
 - **Notes:** Starlight correctly suspected the first item launched instantly (it did: 1 + one per 0.5 s).
 
 ### 2026-11-29 22:49 — [DEV] — Deploy loading details (FOR REVIEW)
-- **Decision:** Every item takes 0.5 s (config renamed secondsPerExtra → secondsPerItem), so the max of 6 now takes 3 s. Letting go early is queued only when something can launch (ammo and, for interceptors, a free slot); otherwise it releases at once with the auto-release reason. While queued, the wheel center says "launching…"; before the first item it says "loading…". LOAD FASTER now speeds every item, including the first.
+- **Decision:** Every item takes 0.5 s (config renamed secondsPerExtra → secondsPerItem), so the max of 6 now takes 3 s. Letting go early is queued only when something can launch (ammo and, for interceptors, a free slot); otherwise it releases at once with the auto-release reason. While queued, the wheel center says "launching"; before the first item it says "loading". LOAD FASTER now speeds every item, including the first.
 - **By:** CLAUDE
-- **Notes:** Touched js/graphics/wheel-text.js minimally (the load readout now calls OCC.deployLoadFor instead of duplicating the math) — may need merging with the parallel graphics work.
+- **Notes:** Built in parallel with the graphics work; reconciled with it at merge (see the PR review entry).
+
+### 2026-11-30 08:30 — [DEV] — Tactical Vector design selected
+- **Decision:** Design 2, Tactical Vector, becomes the game's graphics: enemy dreadnought on top, player command cruiser below with the Command Wheel inside its bridge core.
+- **By:** HUMAN-CHOSE
+- **Options considered:** `console` (Bridge Console, no ships) / **`vector` (Tactical Vector, chosen)** / `painted` (Ironclad Armada) — all three proposed and built by Gemini.
+- **Notes:** Before opening the PR, Gemini removed the unselected designs, the switcher and the raster assets, and extracted `render-ships.js` as the ship and starfield renderer.
+
+
+### 2026-11-30 08:41 — [DEV] — Review and merge of Gemini's graphics PR (#1)
+- **Decision:** Accepted and merged PR #1 (Tactical Vector UI). Review: changes stay inside js/graphics/, index.html and docs; no game rules touched; graphics never write game state; all world positions go through one projection (units, pickups, shots, pops agree); new files are wrapped in closures (no shared-scope name clashes); no external assets or risky browser APIs. Merge fixes: the Deploy load readout in wheel-text.js still used the old "first item is free" math and the removed secondsPerExtra setting — now uses OCC.deployLoadFor with the "loading / launching" states; journal conflict resolved and Gemini's entries re-attributed (GEMINI label added to the key).
+- **By:** CLAUDE
+- **Notes:** Not yet checked in a real browser/phone (headless checks only: 45/45 tests, smoke run with all 31 scripts). render-wheel.js (343 lines) and icons.js (413) exceed the ~300-line guideline; ~12 shadowBlur glow sites — watch frame rate on phones.

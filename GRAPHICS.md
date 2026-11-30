@@ -17,15 +17,18 @@ You can rewrite anything in `js/graphics/` without touching game rules. The one 
 
 | File | What it draws / does |
 |---|---|
-| `theme.js` | **Start here.** Every color, the font, and each wheel's title, hint and slot labels, keyed by wheel id and slot id. |
-| `layout.js` | Screen positions (720×1280 design space), plus text, bar and color helpers. |
-| `render-frame.js` | Entry point: background, draw order, screen shake, slow-motion tint, title and end screens. |
-| `render-hud.js` | Enemy panel (hull and the three system rows), player panel (materials, ammo, hull, shield bars), message screens. |
-| `render-wheel.js` | Wheel shapes: segments (from `OCC.wheelLayout`, which includes the narrow upgrade slot when present), highlight lift and glow, needle, Energy sweet-spot bands, center circle. |
-| `wheel-text.js` | The words on the wheel: slot sub-labels (previewed damage, ammo…) and the center readout (energy, hold progress). |
-| `render-battle.js` | Missiles, drones, disruptors, material pickups, plus shots, particles, number pops, flashes and the red tension vignette. |
-| `effects.js` | Juice state: shake trauma, pops, shots, particles, flashes, punch timers. |
-| `feedback.js` | Maps each game event (`playerFire`, `enemyLaserHit`, `droneShot`…) to sounds and effects. Add new juice here. |
+| `draw-helpers.js` | Shared Canvas2D primitives: defensive gradient wrappers, chamfered panels, hexagons, segmented bars, and glow beams. |
+| `icons.js` | Custom vector icon library (`OCC.drawIcon`) for every wheel slot, weapon, enemy system, resource pod, and alert badge. |
+| `theme.js` | **Start here.** Tactical Vector color palette, font, and each wheel's title, hint and slot labels, keyed by wheel id and slot id. |
+| `layout.js` | Screen positions (720×1280 design space), battle-corridor coordinate projection (`OCC.projectWorldPoint`, `OCC.systemPoint`, `OCC.weaponOrigin`), plus text, bar and color helpers. |
+| `render-ships.js` | Parallax starfield, nebula auras, Enemy Dreadnought (hardpoint collars, plasma charge orb, damage cracks), and Player Command Cruiser (aft ion thrusters, conduits, shield dome, cutaway bridge core). |
+| `render-frame.js` | Entry point: background, ship/wheel draw order with recoil sync, screen shake, title legend, and end screens. |
+| `render-hud.js` | Top enemy hull bar, hardpoint telemetry collars, bottom resource icon pods, player hull and shield bars, message screens. |
+| `render-wheel.js` | Icon-first rotary wheel: holographic bezel housing, segments (from `OCC.wheelLayout`), highlight lift and glow, needle trail, detent sparks, Energy sweet-spot bands, center module. |
+| `wheel-text.js` | The words and icons on the wheel: slot sub-labels (previewed damage, ammo…), badge icons, and center readout (energy, hold progress). |
+| `render-battle.js` | Starfighter drones, finned missiles, EMP disruptors, crystal pickups with tractor beams, plus beams, rings, sparks, number pops, flashes and tension vignette. |
+| `effects.js` | Juice state: trauma, pops, shots, beams, rings, particles, flashes, recoil, hit flashes, shield pulse, needle trail, transition springs. |
+| `feedback.js` | Maps each combat/nav event (`playerFire`, `enemyLaserHit`, `droneShot`…) to sounds, beams, recoil, and effects. Add new juice here. |
 | `feedback-player.js` | The same, for the player's own actions (`energyCharged`, `shieldRaised`, `deployLaunched`, `upgradeTaken`…). |
 
 ## The view object
@@ -37,7 +40,7 @@ view.config             effective run config (base + upgrades): damage numbers, 
 view.wheels[wheelId]    { id, slots[], lapSeconds, hasSweetSpots?, chargesEnergyOnIdleSection? }
 view.nav                { wheelId, position 0..1, isHolding, heldSlot, isIdleSectionArmed }
 view.combat             full game state (see js/game/combat.js createCombat)
-  .player               { hull, ammo, materials, energy, shield (null or {laserReduction, missileReduction, remaining, durationSeconds}), hold }
+  .player               { hull, ammo, materials, energy, shield (null or {pool, ...}), hold }
   .enemy                { hull, exposedId, systems{laser,missile,interceptor}{hp, chargeTimer, offlineTimer, disruptedTimer} }
   .missiles / .drones / .disruptors / .pickups
   .upgrades             { meters{energy,deploy,salvage}, offers{…}, taken[] }
@@ -45,11 +48,11 @@ view.effects            graphics-owned juice state
 view.displayEnemyHull / view.displayPlayerHull   eased values for the hull bars
 ```
 
-Helpers you can call from graphics, all read-only: `OCC.wheelLayout(wheel, combat, config)` + `OCC.segmentAt(layout, position)`, `OCC.isSystemOnline(system)`, `OCC.isSystemDisrupted(system)`, `OCC.shieldReduction(shield, 'laser'|'missile')`, `OCC.laserDamageFor(energy, config.energy)`, `OCC.deployCountFor(...)`, `OCC.disruptorPosition(d)`, `OCC.upgradeById(id).text`, `OCC.dronePosition(combat, id)`, `OCC.missilePosition(missile)`, `OCC.formatNumber(n)`.
+Helpers you can call from graphics, all read-only: `OCC.wheelLayout(wheel, combat, config)` + `OCC.segmentAt(layout, position)`, `OCC.isSystemOnline(system)`, `OCC.isSystemDisrupted(system)`, `OCC.shieldReduction(shield, 'laser'|'missile', config.energy)`, `OCC.laserDamageFor(energy, config.energy)`, `OCC.deployCountFor(...)`, `OCC.deployLoadFor(heldSeconds, config)`, `OCC.disruptorPosition(d)`, `OCC.upgradeById(id).text`, `OCC.dronePosition(combat, id)`, `OCC.missilePosition(missile)`, `OCC.formatNumber(n)`.
 
 ## Positions
 
-`OCC.LAYOUT` (graphics) holds where HUD elements sit. `OCC.WORLD` (in `js/game/units.js`) holds positions the rules also use: the player ship, drone rows, the enemy hull edge, and missile lanes, used for material drops and the tractor beam. If you move the ship or drone rows, change `OCC.WORLD`, so pickups still fly to the right place.
+`OCC.LAYOUT` (graphics) holds where HUD elements and the player bridge core sit. `OCC.WORLD` (in `js/game/units.js`) holds logical positions the rules use for drops and tractor pulls; `OCC.projectWorldPoint` maps those logical positions cleanly into the open space corridor between the two ships.
 
 ## Gotcha: one shared scope
 
