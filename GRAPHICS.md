@@ -47,7 +47,7 @@ view.wheels[wheelId]    { id, slots[], lapSeconds, hasSweetSpots?, chargesEnergy
 view.nav                { wheelId, position 0..1, isHolding, heldSlot, isIdleSectionArmed }
 view.combat             full game state (see js/game/combat.js createCombat)
   .player               { hull, ammo, materials, energy, shield (null or {pool, fullBlockSeconds}), hold }
-  .enemy                { hull, isHoldingFire (tutorial), exposedId, systems{laser,missile,interceptor}{hp, chargeTimer, offlineTimer, disruptedTimer} }
+  .enemy                { hull, isHoldingFire (tutorial), exposedId, systems{laser,missile,interceptor}{hp, chargeTimer, chargeDuration (length of the current countdown), offlineTimer, disruptedTimer} }
   .missiles / .drones / .disruptors / .pickups
   .upgrades             { meters{energy,deploy,salvage}, offers{…}, taken[] }
 view.tutorial           null, or { step{kind,target,label}, stepIndex, stepCount, stepAge, skipProgress }
