@@ -20,8 +20,24 @@ const listeners = {};
 let now = 0;
 let frameCallback = null;
 const logs = [];
+const errorsLogged = [];
+// Fake WebAudio that behaves like older iOS Safari (connect() returns undefined, resume() is a promise),
+// so every sound effect actually runs here — an iPhone once got stuck on the title because of audio.
+const param = () => ({ value: 0, setValueAtTime: noop, exponentialRampToValueAtTime: noop });
+const audioNode = () => ({ connect: () => undefined, gain: param(), frequency: param(), start: noop, stop: noop, type: '' });
+class OldSafariAudioContext {
+  constructor() { this.state = 'suspended'; this.currentTime = 0; this.sampleRate = 8000; this.destination = audioNode(); }
+  resume() { this.state = 'running'; return Promise.resolve(); }
+  createGain() { return audioNode(); }
+  createOscillator() { return audioNode(); }
+  createBufferSource() { return audioNode(); }
+  createBiquadFilter() { return audioNode(); }
+  createBuffer(channels, length) { const data = new Float32Array(length); return { getChannelData: () => data }; }
+}
+
 const sandbox = {
-  console: { log: (text) => logs.push(text), warn: noop, error: console.error },
+  AudioContext: OldSafariAudioContext, Float32Array, Promise,
+  console: { log: (text) => logs.push(text), warn: noop, error: (...args) => { errorsLogged.push(args.map(String).join(' ')); console.error(...args); } },
   document: { getElementById: element },
   location: { search: '?dev=1' }, // dev mode prints the full run log, which the coverage line reads
   performance: { now: () => now },
@@ -58,5 +74,6 @@ const COVERAGE_MARKERS = {
 };
 const allLogs = logs.join('\n');
 const coverage = Object.entries(COVERAGE_MARKERS).map(([name, marker]) => `${name}:${allLogs.split(marker).length - 1}`);
+if (errorsLogged.length) { console.error(`smoke FAILED: ${errorsLogged.length} error(s) logged`); process.exit(1); }
 console.log(`smoke ok: ${scripts.length} scripts, ${frames} frames, ${logs.length} runs finished`);
 console.log(`coverage ${coverage.join(' ')}`);

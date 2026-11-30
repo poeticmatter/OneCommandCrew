@@ -959,3 +959,8 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** Two 630×500 covers rendered from the game's own graphics (a staged battle moment through OCC.renderFrame, screenshotted in headless Edge): itch/cover.png — title left, game on the right showing the dreadnought, a railgun beam and the Energy wheel; itch/cover-alt.png — full-width action shot with a big centered title. Title "ONE COMMAND CREW", tagline "One button. Command the whole crew."
 - **By:** CLAUDE
 - **Notes:** Starlight requested a cover image for itch.io; composition, staging and tagline are Claude's. Claude recommended cover.png (it shows the wheel).
+
+### 2026-11-30 14:01 — [DEV] — Fix: iOS players stuck on the title screen
+- **Decision:** An iOS tester couldn't get past the title. Cause: every press started the audio system before recording the press, so if audio failed on the iPhone the press was never recorded and the release did nothing. Older iOS audio also crashed on chained connect() calls. Fixes: the press is recorded before touching audio; audio resumes on creation, never chains connect(), and any audio error switches sound off (logged once) instead of breaking input; the frame loop keeps running if a frame throws and shows the error on screen for testers. Reproduced and verified in WebKit (Playwright, iPhone profile) with blocked audio and old-Safari audio: before the fix stuck on the title / crashing, after the fix playing normally. The smoke test now runs every sound through old-Safari-style audio and fails on any logged error.
+- **By:** CLAUDE
+- **Notes:** Reported by a tester (via Starlight). Not yet confirmed on a real iPhone.

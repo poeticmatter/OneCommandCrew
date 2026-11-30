@@ -168,12 +168,14 @@ window.OCC = window.OCC || {};
 
   // On the title/end screens a run starts on release, so a hold can choose the tutorial.
   // While a tutorial info step is showing, the button belongs to the tutorial (tap = next, hold = skip).
+  // The press is recorded before anything else (audio unlock included), so nothing can swallow it.
   function onPress() {
-    game.sfx.unlock();
     if (game.screen !== 'playing') {
       game.screenPressedAt = game.time;
+      game.sfx.unlock();
       return;
     }
+    game.sfx.unlock();
     if (isTutorialReading()) {
       game.tutorial = { ...game.tutorial, pressedAt: game.time };
       return;
@@ -295,13 +297,44 @@ window.OCC = window.OCC || {};
     };
   }
 
+  // If a frame ever throws, the loop keeps running and the error is logged and shown on screen
+  // (once per message), so a tester sees something to report instead of a frozen screen.
+  const reportedErrors = new Set();
+  let lastError = null;
+
+  function reportFrameError(error) {
+    lastError = error;
+    const key = String(error && error.message);
+    if (reportedErrors.has(key)) return;
+    reportedErrors.add(key);
+    console.error('Frame failed; the game keeps running.', error);
+  }
+
+  function drawErrorNotice() {
+    if (!lastError) return;
+    ctx.save();
+    ctx.fillStyle = 'rgba(120,0,20,0.85)';
+    ctx.fillRect(0, 0, baseConfig.canvas.width, 44);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 16px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`Error: ${String(lastError.message).slice(0, 70)}`, 12, 22);
+    ctx.restore();
+  }
+
   let lastTimestamp = performance.now();
   function frame(timestamp) {
+    requestAnimationFrame(frame);
     const dt = Math.min(MAX_FRAME_SECONDS, (timestamp - lastTimestamp) / 1000);
     lastTimestamp = timestamp;
-    update(dt);
-    OCC.renderFrame(ctx, buildView());
-    requestAnimationFrame(frame);
+    try {
+      update(dt);
+      OCC.renderFrame(ctx, buildView());
+    } catch (error) {
+      reportFrameError(error);
+    }
+    drawErrorNotice();
   }
 
   window.addEventListener('pointerdown', (event) => {

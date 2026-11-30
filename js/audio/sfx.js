@@ -1,22 +1,35 @@
 // Synthesized sound effects (WebAudio, no asset files).
+// Sound is optional: any audio failure switches sound off (logged once) and the game carries on.
 window.OCC = window.OCC || {};
 
 OCC.createSfx = function createSfx() {
   let context = null;
   let master = null;
   let noiseBuffer = null;
+  let isDisabled = false;
+
+  // iOS keeps a new context suspended until resumed inside a user gesture; older iOS has no resume() promise.
+  function resumeContext() {
+    if (context.state === 'running' || typeof context.resume !== 'function') return;
+    const resumed = context.resume();
+    if (resumed && typeof resumed.catch === 'function') {
+      resumed.catch((error) => console.warn('Audio could not resume; staying silent until the next tap.', error));
+    }
+  }
 
   function ensureContext() {
     if (context) {
-      if (context.state === 'suspended') context.resume();
+      resumeContext();
       return true;
     }
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) {
       console.warn('WebAudio unavailable; running without sound.');
+      isDisabled = true;
       return false;
     }
     context = new AudioContextClass();
+    resumeContext();
     master = context.createGain();
     master.gain.value = 0.5;
     master.connect(context.destination);
@@ -36,7 +49,8 @@ OCC.createSfx = function createSfx() {
     oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, to), start + duration);
     gain.gain.setValueAtTime(volume, start);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    oscillator.connect(gain).connect(master);
+    oscillator.connect(gain);
+    gain.connect(master);
     oscillator.start(start);
     oscillator.stop(start + duration + 0.02);
   }
@@ -53,12 +67,14 @@ OCC.createSfx = function createSfx() {
     filter.frequency.exponentialRampToValueAtTime(filterTo, start + duration);
     gain.gain.setValueAtTime(volume, start);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-    source.connect(filter).connect(gain).connect(master);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
     source.start(start);
     source.stop(start + duration + 0.02);
   }
 
-  return {
+  const sounds = {
     unlock: ensureContext,
     // slotIndex raises pitch along the wheel so you can hear how far in you are.
     tick(slotIndex, isTense) {
@@ -148,4 +164,20 @@ OCC.createSfx = function createSfx() {
       [392, 330, 262, 196].forEach((frequency, i) => tone({ type: 'sawtooth', from: frequency, duration: 0.35, volume: 0.15, delay: i * 0.18 }));
     },
   };
+
+  // Every sound goes through this guard: a failure turns sound off for the session instead of breaking input or the loop.
+  const guarded = {};
+  Object.keys(sounds).forEach((name) => {
+    guarded[name] = (...args) => {
+      if (isDisabled) return undefined;
+      try {
+        return sounds[name](...args);
+      } catch (error) {
+        isDisabled = true;
+        console.error(`Sound turned off after an audio error in "${name}".`, error);
+        return undefined;
+      }
+    };
+  });
+  return guarded;
 };
