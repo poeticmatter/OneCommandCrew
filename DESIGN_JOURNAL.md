@@ -747,3 +747,28 @@ Exact times for these were not recorded; they happened before the build started 
 - **By:** HUMAN-CHOSE
 - **Options considered:** **ammo full / hull full / drone slots full / deploy max reached (all chosen)**
 - **Notes:** Deploy releases (and launches) the moment the last possible item is loaded. A Deploy hold with 0 ammo releases immediately ("NO AMMO"). The reason pops in the wheel center and is logged (CLAUDE presentation).
+
+### 2026-11-29 22:35 — [DEV] — Three switchable graphic designs with iconography and juice
+- **Decision:** Build three live-switchable graphic designs (`1` / `2` / `3` keys, top-right switcher bar, or `?design=console|vector|painted`):
+  1. `console` ("BRIDGE CONSOLE"): Naval CIC command-panel style with no external ships, brushed-metal console plates, riveted bezels, oscilloscope weapon-threat bays, polar radar scope, and backlit icon resource pods.
+  2. `vector` ("TACTICAL VECTOR"): Enemy dreadnought (top) and player command cruiser (bottom) rendered in multi-layered geometric sci-fi vector art, with the Command Wheel mounted inside the player ship's cutaway central bridge core, glowing conduits, animated aft thrusters, curved shield dome, and floating hardpoint collars.
+  3. `painted` ("IRONCLAD ARMADA"): Hand-painted rasterized sci-fi ships and space nebula backdrop (`assets/*.png`) combined with live Canvas2D thrusters, plasma shield dome, weapon charge orbs, and the Command Wheel fitted inside the cruiser's recessed bridge ring.
+- **By:** HUMAN
+- **Notes:** Starlight requested 3 graphic designs (1 command-panel without ships, 2 showing enemy and player ships with the command module inside), vector/raster assets where appropriate, heavy iconography throughout, and lots of visual juice.
+
+### 2026-11-29 22:35 — [DEV] — Iconography, juice, and multi-design architecture (FOR REVIEW)
+- **Decision:**
+  - Added `js/graphics/icons.js` with 22 custom Canvas2D vector icons across wheel slots, center readouts, resource pods, hardpoint collars, damage pops, and title legend.
+  - Added `js/graphics/draw-helpers.js` (defensive gradient/offscreen/sprite helpers, segmented bars, chamfered panels, hazard stripes, glow beams) and `js/graphics/design-manager.js` (`1`/`2`/`3` switching without firing game taps).
+  - Expanded `effects.js`, `feedback.js`, and `feedback-player.js` with full laser/railgun/sweep beams, sonic shock rings, expanding impact rings, directional spark streaks, ship hit flashes & recoil, shield pulse ripples, wheel transition springs, needle motion trails, and slot detent sparks.
+  - Added `OCC.projectWorldPoint`, `OCC.systemPoint`, and `OCC.weaponOrigin` in `layout.js` so game rules (`js/game/`) and `OCC.WORLD` stay completely unchanged while ship designs map units cleanly into the battle corridor between both hulls.
+- **By:** CLAUDE
+- **Notes:** Implemented via Antigravity (Gemini 4 Neon) in `OneCommandCrewUI`. All 42 logic tests and 54,000-frame smoke run verified passing across all scripts; multi-design headless render pass verified across `console`, `vector`, and `painted`.
+
+### 2026-11-30 08:30 — [DEV] — Tactical Vector ship design selected
+- **Decision:** Selected Design 2 (**Tactical Vector**) as the game's graphics layer, featuring the enemy dreadnought (top) and player command cruiser (bottom) with the Command Wheel housed inside the cruiser's cutaway central bridge core.
+- **By:** HUMAN-CHOSE
+- **Options considered:** `console` (Bridge Console, no ships) / **`vector` (Tactical Vector ships + wheel inside cruiser, chosen)** / `painted` (Ironclad Armada rasterized ships)
+- **Notes:** Unselected prototypes (`design-console.js`, `design-painted.js`, `design-manager.js`, `assets/`) and the switcher UI were removed and `render-ships.js` extracted as the dedicated ship & starfield renderer before opening the PR.
+
+
