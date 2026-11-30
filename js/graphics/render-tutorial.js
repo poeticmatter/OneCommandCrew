@@ -11,6 +11,11 @@
   const CAPTION_SIZE = 15;
   const DIM_ALPHA = 0.55;
   const WHITE = '#ffffff';
+  // Matches the dreadnought hull drawn in render-ships.js (translated to 360, 146).
+  const DREADNOUGHT_RING = { x: 360, y: 146, r: 100 };
+  const HARDPOINT_RING_RADIUS = 46;
+  // Gap between the top of the wheel and a label placed above it.
+  const ABOVE_WHEEL_GAP = 46;
 
   function angleAt(position) {
     return -Math.PI / 2 + position * Math.PI * 2;
@@ -34,52 +39,79 @@
     return { ...view.layout.wheelCenter, r: view.layout.wheelInnerRadius };
   }
 
-  function resolveTarget(view, target) {
+  // Rings to draw for a target; the leader line leaves from the first ring.
+  function resolveRings(view, target) {
     const { layout } = view;
-    if (target.startsWith('menu:')) return menuTarget(view, target);
-    if (target === 'enemyHull') {
-      const bar = layout.enemyHullBar;
-      return { x: bar.x + bar.width / 2, y: bar.y + bar.height / 2, r: 40 };
-    }
+    if (target.startsWith('menu:')) return [menuTarget(view, target)].filter(Boolean);
+    if (target === 'enemyHull') return [DREADNOUGHT_RING];
     if (target === 'enemySystems') {
-      const laser = OCC.systemPoint('laser');
-      return { x: laser.x, y: laser.y - 20, r: 120 };
+      const ids = ['laser', 'missile', 'interceptor'];
+      return ids.map((systemId) => ({ ...OCC.systemPoint(systemId), r: HARDPOINT_RING_RADIUS }));
     }
     if (target === 'playerHull') {
       const bar = layout.playerHullBar;
-      return { x: bar.x + bar.width / 2, y: bar.y + bar.height / 2, r: 40 };
+      return [{ x: bar.x + bar.width / 2, y: bar.y + bar.height / 2, r: 40 }];
     }
-    if (target === 'commandWheel') return { ...layout.wheelCenter, r: layout.wheelOuterRadius + layout.highlightLift + 14 };
-    if (target === 'energyReadout') return { ...layout.wheelCenter, r: layout.wheelInnerRadius - 6 };
+    if (target === 'commandWheel') return [{ ...layout.wheelCenter, r: layout.wheelOuterRadius + layout.highlightLift + 14 }];
+    if (target === 'energyReadout') return [{ ...layout.wheelCenter, r: layout.wheelInnerRadius - 6 }];
     throw new Error(`Tutorial target "${target}" has no screen position`);
   }
 
-  // Leader goes out of the ring diagonally, then runs flat under the label. It heads toward the
-  // roomier side of the screen and flips if the label would run off the edge.
-  function leaderPath(ctx, target, labelWidth, size) {
-    const vertical = target.y < size.height / 2 ? 1 : -1;
-    const underlineLength = labelWidth + UNDERLINE_PADDING;
-    const pathFor = (horizontal) => {
-      const start = { x: target.x + horizontal * target.r * Math.SQRT1_2, y: target.y + vertical * target.r * Math.SQRT1_2 };
-      const elbow = { x: start.x + horizontal * LEADER_DIAGONAL, y: start.y + vertical * LEADER_DIAGONAL };
-      const end = { x: elbow.x + horizontal * underlineLength, y: elbow.y };
-      return { start, elbow, end, horizontal };
-    };
-    const fits = (path) => path.end.x >= SCREEN_MARGIN && path.end.x <= size.width - SCREEN_MARGIN;
-    const preferred = pathFor(target.x <= size.width / 2 ? 1 : -1);
-    const flipped = pathFor(-preferred.horizontal);
-    const path = fits(preferred) || !fits(flipped) ? preferred : flipped;
-    // Keep the label on screen vertically.
-    const clampY = (point) => ({ ...point, y: Math.max(70, Math.min(size.height - 50, point.y)) });
-    return { ...path, elbow: clampY(path.elbow), end: clampY(path.end) };
+  // The wheel is busy and isn't dimmed during action steps, so labels for anything on it go in the
+  // open space just above it.
+  function wheelClearance(layout) {
+    return layout.wheelOuterRadius + layout.highlightLift + 14;
   }
 
-  function drawSpotlight(ctx, target, size) {
+  function isOnWheel(target, layout) {
+    const { x, y } = layout.wheelCenter;
+    return Math.hypot(target.x - x, target.y - y) < wheelClearance(layout);
+  }
+
+  // First guess for the elbow: diagonally out from the ring toward the screen's middle band,
+  // or straight above the wheel for anything on it.
+  function elbowFor(target, horizontal, layout, size) {
+    if (isOnWheel(target, layout)) {
+      return { x: target.x + horizontal * LEADER_DIAGONAL * 0.6, y: layout.wheelCenter.y - wheelClearance(layout) - ABOVE_WHEEL_GAP };
+    }
+    const vertical = target.y < size.height / 2 ? 1 : -1;
+    const reach = target.r * Math.SQRT1_2 + LEADER_DIAGONAL;
+    return { x: target.x + horizontal * reach, y: target.y + vertical * reach };
+  }
+
+  // Leader: from the ring's edge toward the elbow, then flat under the label. Of the two horizontal
+  // directions it takes the one needing less correction, then slides the label inward onto the screen.
+  function leaderPath(target, blockWidth, layout, size) {
+    const underlineLength = blockWidth + UNDERLINE_PADDING;
+    const minX = SCREEN_MARGIN;
+    const maxX = size.width - SCREEN_MARGIN;
+    const pathFor = (horizontal) => {
+      const elbow = elbowFor(target, horizontal, layout, size);
+      const end = { x: elbow.x + horizontal * underlineLength, y: elbow.y };
+      const overflow = Math.max(0, Math.max(elbow.x, end.x) - maxX) + Math.max(0, minX - Math.min(elbow.x, end.x));
+      return { elbow, end, horizontal, overflow };
+    };
+    const preferred = pathFor(target.x <= size.width / 2 ? 1 : -1);
+    const flipped = pathFor(-preferred.horizontal);
+    const path = flipped.overflow < preferred.overflow ? flipped : preferred;
+    const shift = path.horizontal > 0 ? -Math.max(0, path.end.x - maxX) : Math.max(0, minX - path.end.x);
+    const clampY = (y) => Math.max(70, Math.min(size.height - 60, y));
+    const elbow = { x: path.elbow.x + shift, y: clampY(path.elbow.y) };
+    const end = { x: path.end.x + shift, y: elbow.y };
+    const toElbow = Math.atan2(elbow.y - target.y, elbow.x - target.x);
+    const start = { x: target.x + Math.cos(toElbow) * target.r, y: target.y + Math.sin(toElbow) * target.r };
+    return { start, elbow, end, horizontal: path.horizontal };
+  }
+
+  function drawSpotlight(ctx, rings, size) {
     ctx.save();
     ctx.fillStyle = `rgba(2,4,12,${DIM_ALPHA})`;
     ctx.beginPath();
     ctx.rect(0, 0, size.width, size.height);
-    ctx.arc(target.x, target.y, target.r + 10, 0, Math.PI * 2, true);
+    rings.forEach((ring) => {
+      ctx.moveTo(ring.x + ring.r + 10, ring.y);
+      ctx.arc(ring.x, ring.y, ring.r + 10, 0, Math.PI * 2, true);
+    });
     ctx.fill('evenodd');
     ctx.restore();
   }
@@ -191,9 +223,7 @@
     const align = path.horizontal > 0 ? 'left' : 'right';
     const textX = path.elbow.x + path.horizontal * (UNDERLINE_PADDING / 2);
     OCC.drawText(ctx, tutorial.step.label, textX, path.elbow.y - 10, { size: LABEL_SIZE, color: WHITE, align, baseline: 'bottom', weight: 900 });
-    const counter = `${tutorial.stepIndex + 1}/${tutorial.stepCount}`;
-    const caption = isReading ? `TAP NEXT · HOLD SKIP   ${counter}` : counter;
-    OCC.drawText(ctx, caption, textX, path.elbow.y + 10, { size: CAPTION_SIZE, color: 'rgba(255,255,255,0.7)', align, baseline: 'top', weight: 700 });
+    OCC.drawText(ctx, captionFor(tutorial, isReading), textX, path.elbow.y + 10, { size: CAPTION_SIZE, color: 'rgba(255,255,255,0.7)', align, baseline: 'top', weight: 700 });
     if (isReading && tutorial.skipProgress > 0) {
       const width = Math.abs(path.end.x - path.elbow.x);
       const left = path.horizontal > 0 ? path.elbow.x : path.end.x;
@@ -202,19 +232,32 @@
     }
   }
 
+  // measureText is always available in browsers; the headless smoke test's stub canvas returns nothing.
+  function textWidth(ctx, text, size, weight) {
+    OCC.setFont(ctx, size, weight);
+    const metrics = ctx.measureText(text);
+    return metrics ? metrics.width : text.length * size * 0.62;
+  }
+
+  function captionFor(tutorial, isReading) {
+    const counter = `${tutorial.stepIndex + 1}/${tutorial.stepCount}`;
+    return isReading ? `TAP NEXT · HOLD SKIP   ${counter}` : counter;
+  }
+
   OCC.drawTutorial = function drawTutorial(ctx, view, size) {
     const { tutorial } = view;
     if (!tutorial || view.screen !== 'playing') return;
-    const target = resolveTarget(view, tutorial.step.target);
-    if (!target) return;
+    const rings = resolveRings(view, tutorial.step.target);
+    if (rings.length === 0) return;
     const isReading = tutorial.step.kind === 'info';
-    if (isReading) drawSpotlight(ctx, target, size);
-    OCC.setFont(ctx, LABEL_SIZE, 900);
-    // measureText is always available in browsers; the headless smoke test's stub canvas returns nothing.
-    const metrics = ctx.measureText(tutorial.step.label);
-    const labelWidth = metrics ? metrics.width : tutorial.step.label.length * LABEL_SIZE * 0.62;
-    const path = leaderPath(ctx, target, Math.max(labelWidth, 120), size);
-    drawTargetRing(ctx, target, view.time);
+    if (isReading) drawSpotlight(ctx, rings, size);
+    const blockWidth = Math.max(
+      textWidth(ctx, tutorial.step.label, LABEL_SIZE, 900),
+      textWidth(ctx, captionFor(tutorial, isReading), CAPTION_SIZE, 700),
+      120,
+    );
+    const path = leaderPath(rings[0], blockWidth, view.layout, size);
+    rings.forEach((ring) => drawTargetRing(ctx, ring, view.time));
     const drawFraction = Math.min(1, tutorial.stepAge / DRAW_ON_SECONDS);
     drawLeader(ctx, path, drawFraction, view.time);
     if (drawFraction >= 1) drawLabel(ctx, path, tutorial, isReading);
