@@ -954,3 +954,8 @@ Exact times for these were not recorded; they happened before the build started 
 - **By:** HUMAN-CHOSE
 - **Options considered:** OFFLINE / **STANDBY (chosen)** — raised by Claude.
 - **Notes:**
+
+### 2026-11-30 11:34 — [DEV] — itch.io cover image (FOR REVIEW)
+- **Decision:** Two 630×500 covers rendered from the game's own graphics (a staged battle moment through OCC.renderFrame, screenshotted in headless Edge): itch/cover.png — title left, game on the right showing the dreadnought, a railgun beam and the Energy wheel; itch/cover-alt.png — full-width action shot with a big centered title. Title "ONE COMMAND CREW", tagline "One button. Command the whole crew."
+- **By:** CLAUDE
+- **Notes:** Starlight requested a cover image for itch.io; composition, staging and tagline are Claude's. Claude recommended cover.png (it shows the wheel).
