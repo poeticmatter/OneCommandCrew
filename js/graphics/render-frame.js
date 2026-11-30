@@ -27,22 +27,6 @@
     OCC.drawTutorialHoldHint(ctx, view, 1010);
   }
 
-  function drawEndScreen(ctx, view) {
-    const isWin = view.combat.outcome === 'won';
-    const timeText = formatRunTime(view.combat.elapsed);
-    OCC.drawMessageScreen(ctx, view.config.canvas, {
-      title: isWin ? 'TARGET DOWN' : 'HULL BREACHED',
-      subtitle: isWin ? `Victory in ${timeText}` : `Survived ${timeText}`,
-      lines: [`Enemy hull left: ${OCC.formatNumber(view.combat.enemy.hull)}`],
-      color: isWin ? OCC.THEME.palette.playerHull : OCC.THEME.palette.danger,
-      time: view.time,
-      // Raised so the run-log panel can sit across the lower half.
-      titleY: 150,
-      tapY: 560,
-    });
-    OCC.drawTutorialHoldHint(ctx, view, 600);
-  }
-
   OCC.renderFrame = function renderFrame(ctx, view) {
     const size = view.config.canvas;
     const shake = OCC.shakeOffset(view.effects);
@@ -70,6 +54,6 @@
     // Tutorial callouts sit outside the shake so they stay steady and readable.
     OCC.drawTutorial(ctx, view, size);
     if (view.screen === 'title') drawTitleScreen(ctx, view);
-    if (view.screen === 'over') drawEndScreen(ctx, view);
+    if (view.screen === 'over') OCC.drawEndScreen(ctx, view, size);
   };
 })();

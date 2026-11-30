@@ -22,6 +22,8 @@ window.OCC = window.OCC || {};
     displayEnemyHull: baseConfig.enemy.maxHull, displayEnemyHullTarget: baseConfig.enemy.maxHull,
     displayPlayerHull: baseConfig.player.maxHull, displayPlayerHullTarget: baseConfig.player.maxHull,
     tutorial: null, // tutorial.js state while the tutorial runs
+    endView: 'stats', // on the end screen: 'stats' (player statistics) then 'aftermath' (the battlefield)
+    playerStats: null,
     screenPressedAt: null, // real time a press began on the title/end screen (a hold there starts the tutorial)
   };
 
@@ -55,10 +57,10 @@ window.OCC = window.OCC || {};
 
   // --- Tutorial ------------------------------------------------------------
 
-  // The enemy holds fire through the tutorial; a full grace period and a topped-up shield follow it.
+  // The enemy is held offline through the tutorial; it comes online (opening countdowns intact) with the shield topped up.
   function endTutorial({ isSkipped }) {
     recordEntries([{ type: 'tutorialEnd', isSkipped, stepIndex: game.tutorial.stepIndex }]);
-    game.combat = OCC.holdEnemyFire(game.combat, baseConfig.enemy.graceSeconds);
+    applyCombatResult(OCC.releaseEnemyFire(game.combat));
     const shield = OCC.topUpShield(game.combat.player.shield, baseConfig.player.startingShieldPool);
     game.combat = { ...game.combat, player: { ...game.combat.player, shield } };
     game.tutorial = null;
@@ -114,10 +116,20 @@ window.OCC = window.OCC || {};
     }
   }
 
-  function showRunLog() {
-    const text = OCC.formatRunLog(game.runLog, game.combat, { config: game.config });
-    console.log(text);
-    OCC.showRunLogPanel(text);
+  // Dev mode (?dev=1) keeps the full developer run log; everyone else gets the player statistics.
+  const isDevMode = new URLSearchParams(window.location.search).get('dev') === '1';
+
+  function finishRun() {
+    game.screen = 'over';
+    game.screenTimer = 0;
+    game.endView = 'stats';
+    game.playerStats = OCC.playerStats(game.runLog, game.combat, game.config);
+    if (isDevMode) console.log(OCC.formatRunLog(game.runLog, game.combat, { config: game.config }));
+  }
+
+  // Shown on the aftermath view in dev mode, so it doesn't cover the statistics card.
+  function showDevRunLog() {
+    if (isDevMode) OCC.showRunLogPanel(OCC.formatRunLog(game.runLog, game.combat, { config: game.config }));
   }
 
   function applyCombatResult(result) {
@@ -169,11 +181,18 @@ window.OCC = window.OCC || {};
     if (!game.combat.outcome) pressDuringPlay();
   }
 
+  // End screen: first tap hides the statistics to show the battlefield; the next tap restarts (hold = tutorial).
   function releaseOnScreen() {
     const heldSeconds = game.time - game.screenPressedAt;
     game.screenPressedAt = null;
-    const isReady = game.screen === 'title' || game.screenTimer >= baseConfig.feel.restartLockSeconds;
-    if (!isReady) return;
+    if (game.screen === 'over') {
+      if (game.screenTimer < baseConfig.feel.restartLockSeconds) return;
+      if (game.endView === 'stats') {
+        game.endView = 'aftermath';
+        showDevRunLog();
+        return;
+      }
+    }
     resetRun({ withTutorial: heldSeconds >= OCC.TUTORIAL.skipHoldSeconds || !OCC.isTutorialDone() });
   }
 
@@ -223,7 +242,7 @@ window.OCC = window.OCC || {};
   function updatePlaying(realDt) {
     if (game.tutorial) {
       game.tutorial = { ...game.tutorial, stepAge: game.tutorial.stepAge + realDt };
-      game.combat = OCC.holdEnemyFire(game.combat, game.config.enemy.graceSeconds);
+      game.combat = OCC.holdEnemyFire(game.combat);
     }
     if (isTutorialReading()) {
       if (OCC.tutorialSkipProgress(game.tutorial, game.time) >= 1) endTutorial({ isSkipped: true });
@@ -241,11 +260,7 @@ window.OCC = window.OCC || {};
     checkTutorialAction([]);
     if (!game.combat.outcome) return;
     game.endDelay += realDt;
-    if (game.endDelay >= END_SCREEN_DELAY_SECONDS) {
-      game.screen = 'over';
-      game.screenTimer = 0;
-      showRunLog();
-    }
+    if (game.endDelay >= END_SCREEN_DELAY_SECONDS) finishRun();
   }
 
   function approach(current, target, dt) {
@@ -275,6 +290,7 @@ window.OCC = window.OCC || {};
       nav: game.nav, combat: game.combat, effects: game.effects,
       displayEnemyHull: game.displayEnemyHull, displayPlayerHull: game.displayPlayerHull,
       tutorial: tutorialView(),
+      endView: game.endView, playerStats: game.playerStats,
       titlePressProgress: game.screenPressedAt === null ? 0 : Math.min(1, (game.time - game.screenPressedAt) / OCC.TUTORIAL.skipHoldSeconds),
     };
   }

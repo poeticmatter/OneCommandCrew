@@ -359,7 +359,7 @@ test('run log reports damage the enemy prevented by intercepting your missiles',
 });
 
 test('the enemy interceptor bay launches two drones at a time', () => {
-  const combat = { ...fresh(), enemy: { ...fresh().enemy, graceSeconds: 0 } };
+  const combat = fresh();
   const bay = { ...combat.enemy.systems.interceptor, chargeTimer: 0.01 };
   const ready = { ...combat, enemy: { ...combat.enemy, systems: { ...combat.enemy.systems, interceptor: bay } } };
   const { state } = OCC.updateCombat(ready, 0.02, config);
@@ -497,18 +497,22 @@ test('the Collect step completes when materials reach the ship', () => {
 
 // --- Readability pass -------------------------------------------------------
 
-test('the enemy holds fire during the grace period, then starts charging', () => {
-  const combat = fresh();
-  const graced = OCC.updateCombat(combat, config.enemy.graceSeconds - 1, config).state;
-  assert.strictEqual(graced.enemy.systems.laser.chargeTimer, combat.enemy.systems.laser.chargeTimer);
-  const { state, events } = OCC.updateCombat(graced, 2, config);
-  assert.ok(events.some((event) => event.type === 'graceEnded'));
-  assert.strictEqual(state.enemy.graceSeconds, 0);
+test('the first countdown is 10 s longer, the second 5 s, then normal', () => {
+  const { chargeSeconds } = config.enemy.systems.laser;
+  let combat = fresh();
+  assert.strictEqual(combat.enemy.systems.laser.chargeTimer, chargeSeconds + 10);
+  combat = OCC.updateCombat(combat, chargeSeconds + 10 + 0.01, config).state;
+  assert.strictEqual(combat.enemy.systems.laser.chargeDuration, chargeSeconds + 5);
+  combat = OCC.updateCombat(combat, chargeSeconds + 5, config).state;
+  assert.strictEqual(combat.enemy.systems.laser.chargeDuration, chargeSeconds);
 });
 
-test('holding enemy fire never shortens the remaining grace', () => {
-  const combat = { ...fresh(), enemy: { ...fresh().enemy, graceSeconds: 30 } };
-  assert.strictEqual(OCC.holdEnemyFire(combat, 20).enemy.graceSeconds, 30);
+test('held offline during the tutorial, the enemy does not charge', () => {
+  const held = OCC.holdEnemyFire(fresh());
+  const later = OCC.updateCombat(held, 60, config).state;
+  assert.strictEqual(later.enemy.systems.laser.chargeTimer, held.enemy.systems.laser.chargeTimer);
+  const { state, events } = OCC.releaseEnemyFire(later);
+  assert.ok(!state.enemy.isHoldingFire && events[0].type === 'enemyOnline');
 });
 
 test('runs start with a 16,000 shield', () => {
@@ -519,4 +523,32 @@ test('topping up the shield raises a small pool but never lowers a big one', () 
   assert.strictEqual(OCC.topUpShield({ pool: 3000, fullBlockSeconds: 0 }, 16000).pool, 16000);
   assert.strictEqual(OCC.topUpShield({ pool: 40000, fullBlockSeconds: 0 }, 16000).pool, 40000);
   assert.strictEqual(OCC.topUpShield(null, 16000).pool, 16000);
+});
+
+// --- Player statistics ------------------------------------------------------
+
+require('../js/game/player-stats.js');
+
+test('player statistics total the damage dealt and pick out the biggest hit', () => {
+  let runLog = OCC.createRunLog();
+  runLog = OCC.recordRunEntry(runLog, 1, { type: 'playerFire', weaponId: 'laser', hullDamage: 12000 });
+  runLog = OCC.recordRunEntry(runLog, 2, { type: 'missileImpact', owner: 'player', hullDamage: 50000 });
+  runLog = OCC.recordRunEntry(runLog, 3, { type: 'droneShot', owner: 'player', targetKind: 'hull', damage: 2500 });
+  const stats = OCC.playerStats(runLog, { ...fresh(), outcome: 'lost', elapsed: 90 }, config);
+  const row = (id) => stats.rows.find((candidate) => candidate.id === id).value;
+  assert.strictEqual(row('damageDealt'), 64500);
+  assert.strictEqual(row('biggestHit'), 50000);
+  assert.strictEqual(stats.isWin, false);
+});
+
+test('player statistics count shield blocks and missiles stopped', () => {
+  let runLog = OCC.createRunLog();
+  runLog = OCC.recordRunEntry(runLog, 1, { type: 'enemyLaserHit', rawDamage: 9000, damage: 2700, prevented: 6300 });
+  runLog = OCC.recordRunEntry(runLog, 2, { type: 'droneShot', owner: 'player', targetKind: 'missile' });
+  runLog = OCC.recordRunEntry(runLog, 3, { type: 'laserSweep', targetKind: 'missile' });
+  const stats = OCC.playerStats(runLog, { ...fresh(), outcome: 'won', elapsed: 200 }, config);
+  const row = (id) => stats.rows.find((candidate) => candidate.id === id).value;
+  assert.strictEqual(row('damageBlocked'), 6300);
+  assert.strictEqual(row('damageTaken'), 2700);
+  assert.strictEqual(row('missilesStopped'), 2);
 });

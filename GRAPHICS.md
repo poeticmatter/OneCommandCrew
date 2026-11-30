@@ -33,6 +33,7 @@ The second rule: **graphics must not recompute game rules.** If the screen needs
 | `render-battle.js` | Starfighter drones, finned missiles, EMP disruptors, crystal pickups with tractor beams, plus beams, rings, sparks, number pops, flashes and tension vignette. |
 | `effects.js` | Juice state: trauma, pops, shots, beams, rings, particles, flashes, recoil, hit flashes, shield pulse, needle trail, transition springs. |
 | `render-tutorial.js` | Tutorial callouts: white target ring, stylized leader line, underlined label, spotlight dim on info steps; the title/end "HOLD FOR TUTORIAL" hint. Targets are resolved here from ids in `js/app/tutorial.js`. |
+| `render-stats.js` | End of run: the player statistics card (from `OCC.playerStats`), then the aftermath view (battlefield with a play-again prompt). |
 | `feedback.js` | Maps each combat/nav event (`playerFire`, `enemyLaserHit`, `droneShot`…) to sounds, beams, recoil, and effects. Add new juice here. |
 | `feedback-player.js` | The same, for the player's own actions (`energyCharged`, `shieldRaised`, `deployLaunched`, `upgradeTaken`…). |
 
@@ -46,10 +47,12 @@ view.wheels[wheelId]    { id, slots[], lapSeconds, hasSweetSpots?, chargesEnergy
 view.nav                { wheelId, position 0..1, isHolding, heldSlot, isIdleSectionArmed }
 view.combat             full game state (see js/game/combat.js createCombat)
   .player               { hull, ammo, materials, energy, shield (null or {pool, fullBlockSeconds}), hold }
-  .enemy                { hull, exposedId, systems{laser,missile,interceptor}{hp, chargeTimer, offlineTimer, disruptedTimer} }
+  .enemy                { hull, isHoldingFire (tutorial), exposedId, systems{laser,missile,interceptor}{hp, chargeTimer, offlineTimer, disruptedTimer} }
   .missiles / .drones / .disruptors / .pickups
   .upgrades             { meters{energy,deploy,salvage}, offers{…}, taken[] }
 view.tutorial           null, or { step{kind,target,label}, stepIndex, stepCount, stepAge, skipProgress }
+view.endView            on the end screen: 'stats' then 'aftermath'
+view.playerStats        { isWin, elapsedSeconds, headline, rows[{ id, label, value, meaning, icon }] } (game/player-stats.js)
 view.titlePressProgress 0..1 while the button is held on the title/end screen (hold = tutorial)
 view.effects            graphics-owned juice state
 view.displayEnemyHull / view.displayPlayerHull   eased values for the hull bars

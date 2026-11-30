@@ -95,8 +95,9 @@ OCC.CONFIG = {
 
   enemy: {
     name: 'DREADNOUGHT',
-    // The enemy holds fire this long at the start of a run (and after the tutorial) while its systems power up.
-    graceSeconds: 20,
+    // Extra seconds on each system's first countdowns, so a run eases in: the 1st countdown is +10 s,
+    // the 2nd +5 s, then the normal chargeSeconds. (During the tutorial the systems are held offline instead.)
+    openingExtraSeconds: [10, 5],
     maxHull: 1500000,
     exposedSwapSeconds: 10,
     // A damaged system works at (minEffectiveness + rest × hp fraction) of full strength.

@@ -77,8 +77,8 @@
     const isOnline = OCC.isSystemOnline(system);
     const isJammed = OCC.isSystemDisrupted(system);
     const isExposed = combat.enemy.exposedId === systemId;
-    const graceSeconds = combat.enemy.graceSeconds;
-    const isPoweringUp = graceSeconds > 0;
+    // Held offline during the tutorial.
+    const isPoweringUp = combat.enemy.isHoldingFire;
     const lowSeconds = config.feel.lowCountdownSeconds;
     // 0 until the last lowSeconds before firing, then rising to 1 at the moment it fires.
     const urgency = isOnline && !isPoweringUp && !isJammed && system.chargeTimer <= lowSeconds ? 1 - system.chargeTimer / lowSeconds : 0;
@@ -102,10 +102,8 @@
     ctx.stroke();
 
     if (isOnline) {
-      // Charge ring; during the grace period it shows the systems powering up instead.
-      const chargeFrac = isPoweringUp
-        ? 1 - Math.min(1, graceSeconds / config.enemy.graceSeconds)
-        : 1 - system.chargeTimer / systemConfig.chargeSeconds;
+      // Charge ring (empty while the tutorial holds the systems offline).
+      const chargeFrac = isPoweringUp ? 0 : 1 - system.chargeTimer / system.chargeDuration;
       ctx.beginPath();
       ctx.arc(0, 0, radius - 3, -Math.PI / 2, -Math.PI / 2 + chargeFrac * Math.PI * 2);
       const flashOn = Math.sin(time * (10 + urgency * 16)) > 0;
@@ -157,7 +155,7 @@
       statusText = `OFF ${system.offlineTimer.toFixed(0)}s`;
       statusColor = palette.muted;
     } else if (isPoweringUp) {
-      statusText = `ONLINE ${Math.ceil(graceSeconds)}s`;
+      statusText = 'OFFLINE';
       statusColor = palette.textDim;
     } else if (isJammed) {
       statusText = `JAM ${system.disruptedTimer.toFixed(1)}`;

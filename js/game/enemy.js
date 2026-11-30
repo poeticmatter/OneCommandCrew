@@ -3,14 +3,21 @@ window.OCC = window.OCC || {};
 
 OCC.ENEMY_SYSTEMS = ['laser', 'missile', 'interceptor'];
 
+// Countdown length for a system's next cycle: the opening cycles get extra time, then the normal chargeSeconds.
+function countdownFor(systemConfig, enemyConfig, cyclesFired) {
+  return systemConfig.chargeSeconds + (enemyConfig.openingExtraSeconds[cyclesFired] || 0);
+}
+
 OCC.createEnemy = function createEnemy(enemyConfig) {
   const systems = {};
   OCC.ENEMY_SYSTEMS.forEach((systemId) => {
     const systemConfig = enemyConfig.systems[systemId];
-    systems[systemId] = { hp: systemConfig.maxHp, chargeTimer: systemConfig.chargeSeconds, offlineTimer: 0, disruptedTimer: 0 };
+    const firstCountdown = countdownFor(systemConfig, enemyConfig, 0);
+    // chargeDuration: the length of the current countdown (for the charge ring); cyclesFired: how many times it has acted.
+    systems[systemId] = { hp: systemConfig.maxHp, chargeTimer: firstCountdown, chargeDuration: firstCountdown, cyclesFired: 0, offlineTimer: 0, disruptedTimer: 0 };
   });
-  // graceSeconds: while above 0 the enemy holds fire — its systems don't charge and exposure doesn't rotate.
-  return { hull: enemyConfig.maxHull, systems, exposedId: 'laser', exposedTimer: enemyConfig.exposedSwapSeconds, graceSeconds: enemyConfig.graceSeconds };
+  // isHoldingFire: during the tutorial the enemy's systems are held offline — nothing charges and exposure doesn't rotate.
+  return { hull: enemyConfig.maxHull, systems, exposedId: 'laser', exposedTimer: enemyConfig.exposedSwapSeconds, isHoldingFire: false };
 };
 
 OCC.isSystemOnline = function isSystemOnline(system) {
@@ -56,7 +63,10 @@ function updateSystems(enemy, dt, enemyConfig, events) {
         systems[systemId] = { ...system, offlineTimer };
         return;
       }
-      systems[systemId] = { hp: systemConfig.maxHp * enemyConfig.rebootHpFraction, chargeTimer: systemConfig.chargeSeconds, offlineTimer: 0, disruptedTimer: 0 };
+      systems[systemId] = {
+        ...system, hp: systemConfig.maxHp * enemyConfig.rebootHpFraction,
+        chargeTimer: systemConfig.chargeSeconds, chargeDuration: systemConfig.chargeSeconds, offlineTimer: 0, disruptedTimer: 0,
+      };
       events.push({ type: 'systemRebooted', systemId });
       return;
     }
@@ -70,24 +80,27 @@ function updateSystems(enemy, dt, enemyConfig, events) {
       systems[systemId] = { ...system, chargeTimer };
       return;
     }
-    systems[systemId] = { ...system, chargeTimer: chargeTimer + systemConfig.chargeSeconds };
+    const cyclesFired = system.cyclesFired + 1;
+    const nextCountdown = countdownFor(systemConfig, enemyConfig, cyclesFired);
+    systems[systemId] = { ...system, cyclesFired, chargeTimer: chargeTimer + nextCountdown, chargeDuration: nextCountdown };
     events.push({ type: 'enemyAct', systemId });
   });
   return { ...enemy, systems };
 }
 
 OCC.updateEnemy = function updateEnemy(enemy, dt, enemyConfig, events) {
-  if (enemy.graceSeconds > 0) {
-    const graceSeconds = Math.max(0, enemy.graceSeconds - dt);
-    if (graceSeconds === 0) events.push({ type: 'graceEnded' });
-    return { ...enemy, graceSeconds };
-  }
+  if (enemy.isHoldingFire) return enemy;
   return updateExposed(updateSystems(enemy, dt, enemyConfig, events), dt, enemyConfig, events);
 };
 
-// Keeps the enemy from firing for at least this many more seconds (used while the tutorial runs).
-OCC.holdEnemyFire = function holdEnemyFire(state, seconds) {
-  return { ...state, enemy: { ...state.enemy, graceSeconds: Math.max(state.enemy.graceSeconds, seconds) } };
+// The tutorial holds the enemy's systems offline; releasing brings them online with their opening countdowns intact.
+OCC.holdEnemyFire = function holdEnemyFire(state) {
+  return { ...state, enemy: { ...state.enemy, isHoldingFire: true } };
+};
+
+OCC.releaseEnemyFire = function releaseEnemyFire(state) {
+  const events = state.enemy.isHoldingFire ? [{ type: 'enemyOnline' }] : [];
+  return { state: { ...state, enemy: { ...state.enemy, isHoldingFire: false } }, events };
 };
 
 // System damage goes to the exposed system; if it's offline, or the hit destroys it, the rest spills onto the hull.

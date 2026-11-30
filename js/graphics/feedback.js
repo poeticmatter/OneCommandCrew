@@ -196,7 +196,7 @@
       OCC.addRing(game.effects, { x: pt.x, y: pt.y, maxRadius: 56, color: OCC.THEME.enemySystems[event.systemId], width: 3, life: 0.36 });
       OCC.popNumber(game.effects, { x: pt.x, y: pt.y, text: 'REBOOTED', meaning: 'info', importance: 'minor' });
     },
-    graceEnded: (event, game) => {
+    enemyOnline: (event, game) => {
       game.sfx.telegraph();
       OCC.ENEMY_SYSTEMS.forEach((systemId) => {
         const pt = OCC.systemPoint(systemId);

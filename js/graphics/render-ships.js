@@ -56,7 +56,7 @@
     const hullFrac = combat.enemy.hull / config.enemy.maxHull;
     const laser = combat.enemy.systems.laser;
     const laserCharge = OCC.isSystemOnline(laser)
-      ? 1 - laser.chargeTimer / config.enemy.systems.laser.chargeSeconds
+      ? 1 - laser.chargeTimer / laser.chargeDuration
       : 0;
 
     ctx.save();

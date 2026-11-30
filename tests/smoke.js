@@ -23,7 +23,7 @@ const logs = [];
 const sandbox = {
   console: { log: (text) => logs.push(text), warn: noop, error: console.error },
   document: { getElementById: element },
-  location: { search: '' },
+  location: { search: '?dev=1' }, // dev mode prints the full run log, which the coverage line reads
   performance: { now: () => now },
   requestAnimationFrame: (callback) => { frameCallback = callback; },
   addEventListener: (type, callback) => { listeners[type] = callback; },

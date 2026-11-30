@@ -933,3 +933,18 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** Grace: while it runs the enemy's systems don't charge and exposure doesn't rotate; collars read "ONLINE 12s" with a dim power-up ring; "ENEMY SYSTEMS ONLINE" pop and a ring on each system when it ends. Number palette (THEME.numbers): dealt gold #ffd54a, taken red #ff3b5c, gain green #4ef59a, info grey-blue #c8d2f0; sizes faint 17 (55% opacity) / minor 22 / normal 30 / major 48. Major: hits on the enemy ≥ 60,000, system offline, perfect taps, full-block shields, upgrades taken, enemy laser hits on you (a fully blocked laser pops "BLOCKED" in green). Faint: drone duels (SHOT DOWN / DRONE DOWN), laser sweeps, lost disruptors. Energy gain pops "+1 ⚡3" small; deploys pop "3 DRONES OUT" as info. All pops go through OCC.popNumber (rule added to GRAPHICS.md). Note: drone hits on the enemy hull never popped numbers; the drone noise was the duel words, now faint. Tap/hold cue: every non-upgrade slot has a corner badge — TAP = dot in a thin ring, HOLD = dot with a filling three-quarter arc — with the word under it; hold wheels (Deploy, Salvage) get a slowly turning dashed outer ring. Fire timers: collar text 17 px with a verb (FIRE / LAUNCH / DEPLOY), growing to 30 px over the last 3 s with a pulsing halo and thicker ring — red for the laser, the system's own colour for the others. Bars and the run log keep their existing colours (the run log is plain text).
 - **By:** CLAUDE
 - **Notes:** Checked in headless Edge: grace state, hold wheel, urgent laser, and the full popup palette. The tap/hold cues were enlarged after the first check (too small for a phone).
+
+### 2026-11-30 11:04 — [DESIGN] — Opening countdowns replace the grace period
+- **Decision:** The grace period is only on during the tutorial (enemy systems offline). When the game starts, each system's first countdown is +10 seconds, the next +5 seconds after it shoots, then the normal timers.
+- **By:** HUMAN
+- **Notes:** Supersedes the 20 s grace period after the tutorial / at run start. The 16,000 starting shield and the post-tutorial top-up stay.
+
+### 2026-11-30 11:04 — [DESIGN] — Player-facing end-of-run statistics
+- **Decision:** Instead of the developer log at the end, show statistics aimed at the player. Keep the full log in dev mode. After the statistics, a tap shows the aftermath of the fight; another tap restarts.
+- **By:** HUMAN
+- **Notes:**
+
+### 2026-11-30 11:04 — [DEV] — Statistics and timer details (FOR REVIEW)
+- **Decision:** Statistics card rows (colored like the popups): damage dealt, biggest hit, systems knocked out, perfect taps, damage blocked by shields, missiles shot down, materials collected, damage taken, upgrades taken; header TARGET DOWN / HULL BREACHED, run time, and "Dreadnought hull left: N%" on a loss. Prompts: "TAP TO SEE THE BATTLEFIELD", then "TAP TO PLAY AGAIN" with "HOLD FOR TUTORIAL". Dev mode = add ?dev=1 to the URL: the full run log goes to the console at the end and the copy panel appears on the aftermath view (so it doesn't cover the card). During the tutorial the enemy collars read "OFFLINE" with an empty ring; when the tutorial ends, "ENEMY SYSTEMS ONLINE" pops. Each system's charge ring now tracks the length of its current countdown (so the longer opening countdowns fill correctly). Statistics are computed in js/game/player-stats.js; graphics only draws them.
+- **By:** CLAUDE
+- **Notes:** Checked in headless Edge (win card, loss card, aftermath). The smoke test now runs in dev mode so its coverage line can read the log.
