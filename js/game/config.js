@@ -25,8 +25,9 @@ OCC.CONFIG = {
   energy: {
     // Sweet spot = a band leading up to the middle of each Energy slot. Its strength goes from
     // ×sweetSpotMinMultiplier where the band starts to ×sweetSpotMaxMultiplier at the middle (×1 elsewhere,
-    // including just past the middle). Shield: pool added × that multiplier. Laser and Railgun use the same
-    // strength (as a 0..1 fraction) for sweeps and system-hit chance. Every Energy action spends all stored energy.
+    // including just past the middle). Laser, Railgun and Shield use it
+    // strength (as a 0..1 fraction) for sweeps, system-hit chance and the Shield's full-block window.
+    // Every Energy action spends all stored energy.
     perfectRampFraction: 0.15,
     sweetSpotMinMultiplier: 1.1,
     sweetSpotMaxMultiplier: 2.5,
@@ -37,16 +38,17 @@ OCC.CONFIG = {
     // Railgun's chance to also hit the exposed system rises from baseSystemChance to maxSystemChance at the peak.
     laser: { baseDamage: 12000, maxBonusMultiplier: 3, stepFraction: 0.3, maxExtraSweeps: 4 },
     railgun: { hullDamage: 8000, systemDamage: 32000, maxBonusMultiplier: 3, stepFraction: 0.3, baseSystemChance: 0.25, maxSystemChance: 0.95 },
-    // Shield = an absorb pool that never expires. Raising one adds to the pool (up to poolCapacity).
-    // It blocks fullLaserReduction × (pool / poolCapacity) of each laser hit, so it weakens as it soaks damage;
-    // whatever it blocks comes out of the pool. Missiles are blocked at missileShare of the laser rate.
+    // Shield = a pool that never expires on time; it only drains when hit. It blocks a FIXED share of each hit
+    // (laserBlock vs lasers and drone fire, laserBlock × missileShare vs missiles) and whatever it blocks comes out
+    // of the pool; if the pool can't cover the full block it blocks what it can and breaks. Raising spends all energy
+    // and adds basePoolAdded + energyPoolCoefficient × energy^energyPoolExponent (the exponent is the tuning knob for
+    // how much less efficient big shields are). No pool cap. Sweet spot: laser block becomes 100% for up to
+    // fullBlockMaxSeconds (scaled by sweet-spot strength); repeated windows add up with no cap.
     shield: {
-      basePoolAdded: 8000, maxPoolAdded: 30000, stepFraction: 0.35,
-      poolCapacity: 30000,
-      fullLaserReduction: 0.75,
+      basePoolAdded: 8000, energyPoolCoefficient: 2750, energyPoolExponent: 0.8,
+      laserBlock: 0.7,
       missileShare: 0.4,
-      // A pool smaller than this is gone.
-      minimumPool: 300,
+      fullBlockMaxSeconds: 5,
     },
   },
 

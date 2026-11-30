@@ -43,7 +43,7 @@ view.config             effective run config (base + upgrades): damage numbers, 
 view.wheels[wheelId]    { id, slots[], lapSeconds, hasSweetSpots?, chargesEnergyOnIdleSection? }
 view.nav                { wheelId, position 0..1, isHolding, heldSlot, isIdleSectionArmed }
 view.combat             full game state (see js/game/combat.js createCombat)
-  .player               { hull, ammo, materials, energy, shield (null or {pool, ...}), hold }
+  .player               { hull, ammo, materials, energy, shield (null or {pool, fullBlockSeconds}), hold }
   .enemy                { hull, exposedId, systems{laser,missile,interceptor}{hp, chargeTimer, offlineTimer, disruptedTimer} }
   .missiles / .drones / .disruptors / .pickups
   .upgrades             { meters{energy,deploy,salvage}, offers{…}, taken[] }
@@ -53,7 +53,7 @@ view.effects            graphics-owned juice state
 view.displayEnemyHull / view.displayPlayerHull   eased values for the hull bars
 ```
 
-Queries for previews and readouts: `OCC.energyPreview(combat, config.energy)` (laser damage + sweep count, railgun system chance, shield % after raising), `OCC.deployPreview(combat, config)` (count loaded, at limit, progress to next, release queued), `OCC.salvageBlockedReason(combat, utilityId, config)`, `OCC.holdStopReason(combat, config)`, `OCC.sweetSpotRange(config.energy)`, `OCC.pickupLifeLeft(pickup, config)`. Events carry their own verdicts too, e.g. `energySpent.isPerfect`.
+Queries for previews and readouts: `OCC.energyPreview(combat, config.energy)` (laser damage + sweep count, railgun system chance, shield % after raising), `OCC.deployPreview(combat, config)` (count loaded, at limit, progress to next, release queued), `OCC.salvageBlockedReason(combat, utilityId, config)`, `OCC.holdStopReason(combat, config)`, `OCC.sweetSpotRange(config.energy)`, `OCC.shieldStatus(shield, config.energy)` (pool, current laser/missile block, full-block seconds), `OCC.pickupLifeLeft(pickup, config)`. Events carry their own verdicts too, e.g. `energySpent.isPerfect`.
 
 Other helpers you can call from graphics, all read-only: `OCC.wheelLayout(wheel, combat, config)` + `OCC.segmentAt(layout, position)`, `OCC.isSystemOnline(system)`, `OCC.isSystemDisrupted(system)`, `OCC.shieldReduction(shield, 'laser'|'missile', config.energy)`, `OCC.laserDamageFor(energy, config.energy)`, `OCC.deployCountFor(...)`, `OCC.deployLoadFor(heldSeconds, config)`, `OCC.disruptorPosition(d)`, `OCC.upgradeById(id).text`, `OCC.dronePosition(combat, id)`, `OCC.missilePosition(missile)`, `OCC.formatNumber(n)`.
 

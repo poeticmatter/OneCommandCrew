@@ -41,20 +41,28 @@
       return;
     }
 
-    const shieldConfig = view.config.energy.shield;
-    const fraction = shield.pool / shieldConfig.poolCapacity;
-    OCC.drawSegmentedBar(ctx, bar, fraction, {
+    const status = OCC.shieldStatus(shield, view.config.energy);
+    const isFullBlock = status.fullBlockSeconds > 0;
+    OCC.drawSegmentedBar(ctx, bar, Math.min(1, status.pool / OCC.THEME.shield.displayFullPool), {
       fill: OCC.THEME.shield.laser,
       back: palette.barBack,
-      border: pulse > 0 ? palette.white : OCC.THEME.shield.laser,
+      border: pulse > 0 || isFullBlock ? palette.white : OCC.THEME.shield.laser,
       segments: 16,
-      glow: pulse > 0.2,
+      glow: pulse > 0.2 || isFullBlock,
     });
+    if (isFullBlock) {
+      // Full-block timer: a thin bright strip under the bar (5 s reads as full; longer stacked windows stay full).
+      const windowFraction = Math.min(1, status.fullBlockSeconds / view.config.energy.shield.fullBlockMaxSeconds);
+      ctx.fillStyle = palette.white;
+      ctx.fillRect(bar.x, bar.y + bar.height + 2, bar.width * windowFraction, 4);
+    }
 
-    const laser = Math.round(OCC.shieldReduction(shield, 'laser', view.config.energy) * 100);
-    const missile = Math.round(OCC.shieldReduction(shield, 'missile', view.config.energy) * 100);
+    const percent = (fraction) => `${Math.round(fraction * 100)}%`;
+    const label = isFullBlock
+      ? `FULL BLOCK ${status.fullBlockSeconds.toFixed(1)}s · ${OCC.formatNumber(status.pool)}`
+      : `${percent(status.laserBlock)} LASER · ${percent(status.missileBlock)} MSL · ${OCC.formatNumber(status.pool)}`;
     OCC.drawIcon(ctx, 'shield', bar.x + 22, bar.y + bar.height / 2, 18, palette.white, { glow: true });
-    OCC.drawText(ctx, `${laser}% LASER · ${missile}% MSL · ${OCC.formatNumber(shield.pool)}`, 368, bar.y + bar.height / 2 + 1, {
+    OCC.drawText(ctx, label, 368, bar.y + bar.height / 2 + 1, {
       size: 15, color: palette.white, weight: 900,
     });
   };

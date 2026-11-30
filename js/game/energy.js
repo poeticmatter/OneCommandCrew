@@ -40,36 +40,62 @@ OCC.railgunSystemChanceFor = function railgunSystemChanceFor(sweetStrength, ener
   return railgun.baseSystemChance + (railgun.maxSystemChance - railgun.baseSystemChance) * sweetStrength;
 };
 
-// Pool added by raising a shield with this much energy (diminishing returns).
+// --- Shield ---------------------------------------------------------------
+// A pool that blocks a fixed share of each hit and pays for what it blocks. See config.energy.shield.
+
+// Pool added by raising a shield with this much energy. Mild diminishing returns: big shields are fire-and-forget.
 OCC.shieldPoolFor = function shieldPoolFor(energySpent, energyConfig) {
   const shield = energyConfig.shield;
-  return between(shield.basePoolAdded, shield.maxPoolAdded, energySpent, shield.stepFraction);
+  return shield.basePoolAdded + shield.energyPoolCoefficient * Math.pow(energySpent, shield.energyPoolExponent);
 };
 
-// Raising adds to any existing pool, capped at capacity. shield may be null. multiplier: the sweet-spot bonus.
-OCC.raiseShield = function raiseShield(shield, energySpent, energyConfig, multiplier = 1) {
-  const current = shield ? shield.pool : 0;
-  const added = OCC.shieldPoolFor(energySpent, energyConfig) * multiplier;
-  return { pool: Math.min(energyConfig.shield.poolCapacity, current + added) };
+// Seconds of 100% laser block a sweet-spot tap adds (0 outside the band, the full window at the middle).
+OCC.fullBlockSecondsFor = function fullBlockSecondsFor(sweetStrength, energyConfig) {
+  return energyConfig.shield.fullBlockMaxSeconds * sweetStrength;
 };
 
-// attackKind: 'laser' (lasers and similar, including drone fire) or 'missile'. shield may be null.
+// Raising adds to the pool and to any running full-block window (no caps). shield may be null.
+OCC.raiseShield = function raiseShield(shield, energySpent, energyConfig, sweetStrength = 0) {
+  const pool = (shield ? shield.pool : 0) + OCC.shieldPoolFor(energySpent, energyConfig);
+  const fullBlockSeconds = (shield ? shield.fullBlockSeconds : 0) + OCC.fullBlockSecondsFor(sweetStrength, energyConfig);
+  return { pool, fullBlockSeconds };
+};
+
+// Share of a hit the shield blocks right now. attackKind: 'laser' (lasers and drone fire) or 'missile'.
 OCC.shieldReduction = function shieldReduction(shield, attackKind, energyConfig) {
   if (!shield) return 0;
   const config = energyConfig.shield;
-  const laserReduction = config.fullLaserReduction * (shield.pool / config.poolCapacity);
-  return attackKind === 'missile' ? laserReduction * config.missileShare : laserReduction;
+  if (attackKind === 'missile') return config.laserBlock * config.missileShare;
+  return shield.fullBlockSeconds > 0 ? 1 : config.laserBlock;
 };
 
-// The shield pays for what it blocks; a nearly empty pool collapses.
-OCC.absorbIntoShield = function absorbIntoShield(shield, blockedDamage, energyConfig) {
+// Resolves a hit against the shield: { blocked, shield } where shield is null if it broke.
+OCC.absorbHit = function absorbHit(shield, rawDamage, attackKind, energyConfig) {
+  if (!shield) return { blocked: 0, shield: null };
+  const blocked = Math.min(rawDamage * OCC.shieldReduction(shield, attackKind, energyConfig), shield.pool);
+  const pool = shield.pool - blocked;
+  return { blocked, shield: pool > 0 ? { ...shield, pool } : null };
+};
+
+// The full-block window runs down in fight time; the pool itself never expires.
+OCC.updateShield = function updateShield(shield, dt) {
+  if (!shield || shield.fullBlockSeconds <= 0) return shield;
+  return { ...shield, fullBlockSeconds: Math.max(0, shield.fullBlockSeconds - dt) };
+};
+
+// Read-only summary for the HUD.
+OCC.shieldStatus = function shieldStatus(shield, energyConfig) {
   if (!shield) return null;
-  const pool = shield.pool - blockedDamage;
-  return pool < energyConfig.shield.minimumPool ? null : { pool };
+  return {
+    pool: shield.pool,
+    laserBlock: OCC.shieldReduction(shield, 'laser', energyConfig),
+    missileBlock: OCC.shieldReduction(shield, 'missile', energyConfig),
+    fullBlockSeconds: shield.fullBlockSeconds,
+  };
 };
 
-// Fraction of stored energy a tap spends, from where in the slot it landed (0 = slot start, 1 = slot end).
-// Savings rise through the ramp before the middle, peak at the middle, and stop right after it.
+// --- Sweet spot -----------------------------------------------------------
+
 // The sweet spot as fractions of an Energy slot: the multiplier starts at rampStart and peaks at peak (mid-slot).
 OCC.sweetSpotRange = function sweetSpotRange(energyConfig) {
   const peak = 0.5;
@@ -100,10 +126,9 @@ OCC.isPerfectTap = function isPerfectTap(positionInSlot, energyConfig) {
 // What each Energy action would do right now with the stored energy, outside the sweet spot (for slot previews).
 OCC.energyPreview = function energyPreview(combat, energyConfig) {
   const energy = combat.player.energy;
-  const raised = OCC.raiseShield(combat.player.shield, energy, energyConfig);
   return {
     laser: { damage: OCC.laserDamageFor(energy, energyConfig) },
     railgun: OCC.railgunDamageFor(energy, energyConfig),
-    shield: { laserReductionAfter: OCC.shieldReduction(raised, 'laser', energyConfig) },
+    shield: { poolAdded: OCC.shieldPoolFor(energy, energyConfig) },
   };
 };

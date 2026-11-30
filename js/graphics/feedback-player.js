@@ -65,7 +65,7 @@
       OCC.addRing(game.effects, { x: center.x, y: center.y, maxRadius: 120, color: OCC.THEME.shield.laser, width: 6, life: 0.45 });
       OCC.addPop(game.effects, {
         x: 360, y: OCC.LAYOUT.shieldRowY - 36,
-        text: `SHIELD ${Math.round(event.laserReduction * 100)}%`,
+        text: event.fullBlockAdded > 0 ? `FULL BLOCK ${event.fullBlockAdded.toFixed(1)}s` : `SHIELD +${OCC.formatNumber(event.poolAdded)}`,
         color: OCC.THEME.shield.laser, size: 36, icon: 'shield',
       });
     },

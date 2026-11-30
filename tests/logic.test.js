@@ -115,41 +115,55 @@ test('the sweet spot starts at ×1.1, rises toward the middle, and is ×1 just p
   assert.strictEqual(OCC.sweetSpotMultiplier(rampStart - 0.01, config.energy), 1);
 });
 
-test('a sweet-spot shield adds more to the pool', () => {
-  assert.ok(OCC.raiseShield(null, 1, config.energy, 2).pool > OCC.raiseShield(null, 1, config.energy).pool);
+test('shield pool added follows 8,000 + 2,750 × energy^0.8', () => {
+  assert.strictEqual(OCC.shieldPoolFor(0, config.energy), 8000);
+  assert.ok(Math.abs(OCC.shieldPoolFor(3, config.energy) - 14630) < 10);
+  assert.ok(Math.abs(OCC.shieldPoolFor(10, config.energy) - 25350) < 10);
 });
 
-test('more energy raises a bigger, stronger shield that never blocks everything', () => {
-  const weak = OCC.raiseShield(null, 0, config.energy);
-  const strong = OCC.raiseShield(null, 10, config.energy);
-  assert.ok(strong.pool > weak.pool);
-  assert.ok(OCC.shieldReduction(strong, 'laser', config.energy) > OCC.shieldReduction(weak, 'laser', config.energy));
-  assert.ok(OCC.shieldReduction(OCC.raiseShield(strong, 1000, config.energy), 'laser', config.energy) < 1);
+test('raising a shield adds to the pool, with no cap', () => {
+  let shield = null;
+  for (let i = 0; i < 6; i++) shield = OCC.raiseShield(shield, 10, config.energy);
+  assert.ok(shield.pool > 6 * 25000);
 });
 
-test('raising a shield while one is up adds to the pool', () => {
-  const first = OCC.raiseShield(null, 0, config.energy);
-  assert.ok(OCC.raiseShield(first, 0, config.energy).pool > first.pool);
-});
-
-test('shields reduce enemy lasers more than enemy missiles', () => {
-  const shield = OCC.raiseShield(null, 2, config.energy);
-  assert.ok(OCC.shieldReduction(shield, 'laser', config.energy) > OCC.shieldReduction(shield, 'missile', config.energy));
-});
-
-test('a shield shrinks and weakens only as it absorbs damage', () => {
+test('the shield blocks a fixed share of each hit and pays for it from the pool', () => {
   const shield = OCC.raiseShield(null, 3, config.energy);
-  const after = OCC.absorbIntoShield(shield, 5000, config.energy);
-  assert.strictEqual(after.pool, shield.pool - 5000);
-  assert.ok(OCC.shieldReduction(after, 'laser', config.energy) < OCC.shieldReduction(shield, 'laser', config.energy));
+  const first = OCC.absorbHit(shield, 9000, 'laser', config.energy);
+  const second = OCC.absorbHit(first.shield, 9000, 'laser', config.energy);
+  assert.ok(Math.abs(first.blocked - 6300) < 1e-6);
+  assert.ok(Math.abs(second.blocked - 6300) < 1e-6);
+  assert.ok(Math.abs(first.shield.pool - (shield.pool - 6300)) < 1e-6);
 });
 
-test('a shield with almost nothing left collapses', () => {
-  assert.strictEqual(OCC.absorbIntoShield({ pool: 400 }, 200, config.energy), null);
+test('missiles are blocked at 40% of the laser rate', () => {
+  const shield = OCC.raiseShield(null, 3, config.energy);
+  assert.ok(Math.abs(OCC.shieldReduction(shield, 'missile', config.energy) - 0.28) < 1e-9);
+});
+
+test('a shield that cannot cover the block blocks what it can and breaks', () => {
+  const result = OCC.absorbHit({ pool: 2000, fullBlockSeconds: 0 }, 9000, 'laser', config.energy);
+  assert.strictEqual(result.blocked, 2000);
+  assert.strictEqual(result.shield, null);
+});
+
+test('a sweet-spot shield blocks lasers completely for a window, paid from the pool', () => {
+  const shield = OCC.raiseShield(null, 3, config.energy, 1);
+  assert.strictEqual(shield.fullBlockSeconds, config.energy.shield.fullBlockMaxSeconds);
+  const hit = OCC.absorbHit(shield, 9000, 'laser', config.energy);
+  assert.strictEqual(hit.blocked, 9000);
+  assert.ok(Math.abs(hit.shield.pool - (shield.pool - 9000)) < 1e-6);
+  assert.strictEqual(OCC.updateShield(shield, 6).fullBlockSeconds, 0);
+});
+
+test('full-block windows add up with no cap', () => {
+  const first = OCC.raiseShield(null, 0, config.energy, 1);
+  const second = OCC.raiseShield(first, 0, config.energy, 1);
+  assert.strictEqual(second.fullBlockSeconds, 2 * config.energy.shield.fullBlockMaxSeconds);
 });
 
 test('a raised shield does not expire on its own', () => {
-  const combat = withPlayer({ shield: { pool: 10000 } });
+  const combat = withPlayer({ shield: { pool: 10000, fullBlockSeconds: 0 } });
   const quiet = { ...combat, enemy: { ...combat.enemy, systems: Object.fromEntries(Object.entries(combat.enemy.systems).map(([id, system]) => [id, { ...system, chargeTimer: 999 }])) } };
   assert.strictEqual(OCC.updateCombat(quiet, 30, config).state.player.shield.pool, 10000);
 });

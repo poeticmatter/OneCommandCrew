@@ -161,8 +161,8 @@
   function drawPlayerShieldDome(ctx, view) {
     const { shield } = view.combat.player;
     if (!shield) return;
-    const shieldConfig = view.config.energy.shield;
-    const strength = Math.max(0.15, shield.pool / shieldConfig.poolCapacity);
+    const isFullBlock = shield.fullBlockSeconds > 0;
+    const strength = isFullBlock ? 1 : Math.max(0.15, Math.min(1, shield.pool / OCC.THEME.shield.displayFullPool));
     const pulse = view.effects.shieldPulse;
     const color = OCC.THEME.shield.laser;
 

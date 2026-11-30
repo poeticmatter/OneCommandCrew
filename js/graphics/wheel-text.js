@@ -2,8 +2,6 @@
 (() => {
   window.OCC = window.OCC || {};
 
-  const percent = (fraction) => `${Math.round(fraction * 100)}%`;
-
   // Short labels for the game's "can't continue" reasons.
   const BLOCKED_LABELS = { 'no materials': 'NO MATS', 'hull full': 'FULL', 'ammo full': 'FULL' };
 
@@ -11,7 +9,7 @@
     const preview = OCC.energyPreview(view.combat, view.config.energy);
     if (slot.actionId === 'laser') return OCC.formatNumber(preview.laser.damage);
     if (slot.actionId === 'railgun') return `SYS ${OCC.formatNumber(preview.railgun.systemDamage)}`;
-    return `→ ${percent(preview.shield.laserReductionAfter)}`;
+    return `+${OCC.formatNumber(preview.shield.poolAdded)}`;
   }
 
   function holdSubLabel(slot, view) {

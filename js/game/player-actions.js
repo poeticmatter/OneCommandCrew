@@ -46,13 +46,14 @@ const ENERGY_ACTIONS = {
     return hit.state;
   },
   // Raising a shield adds to the current pool.
-  // Energy and the sweet spot both make it bigger: the pool added is multiplied by the sweet spot.
+  // Energy sets the pool added; the sweet spot adds a window of 100% laser block.
   shield(state, energySpent, sweet, config, events) {
-    const poolBefore = state.player.shield ? state.player.shield.pool : 0;
-    const shield = OCC.raiseShield(state.player.shield, energySpent, config.energy, sweet.multiplier);
+    const before = state.player.shield;
+    const shield = OCC.raiseShield(before, energySpent, config.energy, sweet.strength);
     events.push({
-      type: 'shieldRaised', poolBefore, poolAfter: shield.pool,
-      laserReduction: OCC.shieldReduction(shield, 'laser', config.energy), missileReduction: OCC.shieldReduction(shield, 'missile', config.energy),
+      type: 'shieldRaised', poolBefore: before ? before.pool : 0, poolAfter: shield.pool,
+      poolAdded: OCC.shieldPoolFor(energySpent, config.energy),
+      fullBlockAdded: OCC.fullBlockSecondsFor(sweet.strength, config.energy), fullBlockSeconds: shield.fullBlockSeconds,
     });
     return { ...state, player: { ...state.player, shield } };
   },

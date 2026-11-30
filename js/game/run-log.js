@@ -45,7 +45,7 @@ const ENTRY_FORMATTERS = {
       : '';
     return `  ${entry.weaponId.toUpperCase()} → hull ${n(entry.hullDamage)}${sweepPart}${systemPart}  | enemy hull ${n(entry.hullAfter)}`;
   },
-  shieldRaised: (entry) => `  SHIELD pool ${n(entry.poolBefore)} → ${n(entry.poolAfter)}: ${pct(entry.laserReduction)} vs lasers, ${pct(entry.missileReduction)} vs missiles`,
+  shieldRaised: (entry) => `  SHIELD +${n(entry.poolAdded)} (pool ${n(entry.poolBefore)} → ${n(entry.poolAfter)})${entry.fullBlockAdded > 0 ? `, FULL BLOCK +${entry.fullBlockAdded.toFixed(1)}s (now ${entry.fullBlockSeconds.toFixed(1)}s)` : ''}`,
   shieldBroken: () => 'shield broken',
   laserSweep: (entry) => `  laser sweeps an enemy ${entry.targetKind}`,
   droneLost: (entry) => `your drone destroyed by enemy ${entry.cause}`,
@@ -59,7 +59,7 @@ const ENTRY_FORMATTERS = {
   missileImpact: (entry) => (entry.owner === 'player'
     ? `your missile hits: hull ${n(entry.hullDamage)}${entry.systemId ? `, systems (${entry.systemId})` : ''}  | enemy hull ${n(entry.hullAfter)}`
     : `HIT by enemy missile ${n(entry.rawDamage)} → took ${n(entry.damage)} (shield prevented ${n(entry.prevented)})  | hull ${n(entry.hullAfter)}`),
-  enemyLaserHit: (entry) => `HIT by enemy laser ${n(entry.rawDamage)} → took ${n(entry.damage)} (shield prevented ${n(entry.prevented)}, pool left ${n(entry.shieldPoolAfter)})  | hull ${n(entry.hullAfter)}`,
+  enemyLaserHit: (entry) => `HIT by enemy laser ${n(entry.rawDamage)} → took ${n(entry.damage)} (shield prevented ${n(entry.prevented)}${entry.isFullBlock ? ', FULL BLOCK' : ''}, pool left ${n(entry.shieldPoolAfter)})  | hull ${n(entry.hullAfter)}`,
   dronesDeployed: (entry) => `enemy deploys ${entry.count} interceptor drone`,
   droneShot: (entry) => {
     const who = entry.owner === 'player' ? 'your drone' : 'enemy drone';
@@ -169,6 +169,7 @@ function summarizeDefense(entries, durationSeconds) {
     line('  enemy missiles:', missiles),
     line('  enemy drone fire:', droneHits),
     row('Shield pool raised:', `${n(poolAdded)} over ${raises.length} raises; broken ${of(entries, isType('shieldBroken')).length} times`),
+    row('Full-block windows:', `${of(raises, (entry) => entry.fullBlockAdded > 0).length}, ${sum(raises, (entry) => entry.fullBlockAdded).toFixed(1)}s total; laser shots fully blocked ${of(lasers, (entry) => entry.isFullBlock).length}`),
   ];
 }
 

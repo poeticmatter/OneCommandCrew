@@ -861,3 +861,36 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** Railgun damage (hull 8,000 and system 32,000) scales with energy on the same curve as the Laser (up to ×4, step 0.3). Sweet-spot strength runs 0 → 1 across the band (a little at its start, full at the middle). Railgun system-hit chance: 25% outside the band → 95% at the middle. Laser sweeps: 1 outside the band → 5 at the middle (1 + 4 × strength, rounded). Slot previews: Laser shows its damage, Railgun "SYS <system damage>". Sweet-spot pop now says "SWEET SPOT" / "PERFECT". Tutorial SWEET SPOT text: "Tap on the bright band for a bonus: more sweeps, better aim, bigger shields. Best right at its end." Energy wheel hint "band = bonus".
 - **By:** CLAUDE
 - **Notes:**
+
+### 2026-11-30 10:36 — [DESIGN] — Shield rework: design intent
+- **Decision:** The shield is a decision to invest in defense, not a timing skill shot (it's the third Energy slot, so it's hard to time). Many small shields vs one big shield should be roughly equivalent for the time invested (a big shield = time idling for energy; small shields = trips to the Shield slot). A big shield is fire-and-forget, so big shields get mild diminishing returns to keep players on their toes. The previous math felt wonky: block % shrinking as the pool drained made it weaken twice per hit and was hard to read.
+- **By:** HUMAN
+- **Notes:** Supersedes "pool with shrinking %" and the shield's sweet-spot pool multiplier.
+
+### 2026-11-30 10:36 — [DESIGN] — Shield model: fixed % + pool
+- **Decision:** The shield is a pool that blocks a FIXED percentage of each hit; whatever it blocks comes out of the pool. It never expires on time, only drains when hit. If the pool has less left than the blocked amount, it blocks what it can and breaks. Raising spends all energy and ADDS to the pool: pool added = 8,000 + 2,750 × energy^0.8 (≈ 8,000 at 0 energy, 14,630 at 3, 19,520 at 6, 25,350 at 10; per second invested, counting ~3.5 s to reach the slot and 1.2 s per energy, ~2,290/s for small shields down to ~1,640/s at 10 energy, so big shields are ~30% less efficient at the extreme; the 0.8 exponent is the tuning knob). No pool cap. Missiles are blocked at 40% of the laser rate; interceptors stay the main answer to missiles.
+- **By:** HUMAN-CHOSE
+- **Options considered:** overshield / **fixed % + pool (chosen)** / fixed hits — proposed by Starlight's design assistant. The formula and the time-per-second analysis were also proposed by the assistant and accepted by Starlight.
+- **Notes:**
+
+### 2026-11-30 10:36 — [DESIGN] — Shield block 70%
+- **Decision:** Base block vs lasers and drone fire is 70%; missiles 28% (40% of that).
+- **By:** HUMAN-CHOSE
+- **Options considered:** 60% (the brief's placeholder) / 50% / **70% (chosen)**
+- **Notes:**
+
+### 2026-11-30 10:36 — [DESIGN] — Shield sweet spot: full-block window
+- **Decision:** The Shield's sweet spot no longer adds pool. It raises laser block to 100% for up to 5 seconds after raising, so a well-timed shield completely blocks a laser shot. The window scales with sweet-spot strength like the other Energy sweet spots (short at the start of the band, the full 5 s at the middle). The pool still pays for everything it blocks during the window.
+- **By:** HUMAN
+- **Notes:** The existing drone rule is unchanged and now naturally uses the current block %: drones die 30% of the time under a normal shield and are safe during a full-block window.
+
+### 2026-11-30 10:36 — [DESIGN] — Stacked full-block windows add up, no cap
+- **Decision:** Raising a shield while a full-block window is running adds the new window to the remaining time, with no cap.
+- **By:** HUMAN-MODIFIED
+- **Options considered:** keep the longer / restart / add up (capped at 5 s) — Starlight chose add up and removed the cap ("I am not even sure it is possible to get back to shield in time").
+- **Notes:**
+
+### 2026-11-30 10:36 — [DEV] — Shield rework implementation (FOR REVIEW)
+- **Decision:** Game: OCC.shieldPoolFor / raiseShield / shieldReduction / absorbHit / updateShield (window runs down in fight time) / shieldStatus (read-only HUD query); energyPreview.shield.poolAdded. The full block applies to lasers and drone fire (both count as "laser" hits); missiles stay at 28%. Upgrades reworked: SHIELD POOL +25% scales the base and the energy coefficient; SHIELD +10% raises the 70% block (max 90%). HUD: segmented bar scaled to a 30,000 display pool (display only — the pool is uncapped), "70% LASER · 28% MSL · pool"; during full block the bar gets a white border/glow, a white timer strip under it, and "FULL BLOCK 3.4s · pool". Shield slot preview "+14,623" (pool added at current energy). Raise pop "SHIELD +14,623" or "FULL BLOCK 2.1s". Tutorial SWEET SPOT text: "…more sweeps, better aim, or a full-block shield." Run log: pool added per raise, full-block seconds added/total, laser shots fully blocked.
+- **By:** CLAUDE
+- **Notes:** HUD checked in headless Edge (normal and full-block). Fixed during the check: the display scale had landed inside the wrong theme entry, leaving the bar and the shield dome empty.

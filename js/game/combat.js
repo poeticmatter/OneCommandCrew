@@ -36,15 +36,15 @@ OCC.withOutcome = function withOutcome(state, events) {
 
 function hitPlayer(state, rawDamage, attackKind, config, events) {
   const { shield } = state.player;
-  const reduction = OCC.shieldReduction(shield, attackKind, config.energy);
-  const damage = Math.round(rawDamage * (1 - reduction));
+  const isFullBlock = OCC.shieldReduction(shield, attackKind, config.energy) >= 1;
+  const absorbed = OCC.absorbHit(shield, rawDamage, attackKind, config.energy);
+  const damage = Math.round(rawDamage - absorbed.blocked);
   const prevented = rawDamage - damage;
   const hull = Math.max(0, state.player.hull - damage);
-  const shieldAfter = OCC.absorbIntoShield(shield, prevented, config.energy);
-  if (shield && !shieldAfter) events.push({ type: 'shieldBroken' });
+  if (shield && !absorbed.shield) events.push({ type: 'shieldBroken' });
   return {
-    state: { ...state, player: { ...state.player, hull, shield: shieldAfter } },
-    damage, prevented, hullAfter: hull, shieldPoolAfter: shieldAfter ? shieldAfter.pool : 0,
+    state: { ...state, player: { ...state.player, hull, shield: absorbed.shield } },
+    damage, prevented, hullAfter: hull, shieldPoolAfter: absorbed.shield ? absorbed.shield.pool : 0, isFullBlock: isFullBlock && damage === 0,
   };
 }
 
@@ -69,7 +69,7 @@ const ENEMY_ACTIONS = {
     const rawDamage = Math.round(config.enemy.systems.laser.damage * effectiveness);
     const reduction = OCC.shieldReduction(state.player.shield, 'laser', config.energy);
     const hit = hitPlayer(state, rawDamage, 'laser', config, events);
-    events.push({ type: 'enemyLaserHit', rawDamage, damage: hit.damage, prevented: hit.prevented, hullAfter: hit.hullAfter, shieldPoolAfter: hit.shieldPoolAfter });
+    events.push({ type: 'enemyLaserHit', rawDamage, damage: hit.damage, prevented: hit.prevented, hullAfter: hit.hullAfter, shieldPoolAfter: hit.shieldPoolAfter, isFullBlock: hit.isFullBlock });
     return laserMayKillDrone(OCC.laserDestroysDisruptor(hit.state, events), reduction, events);
   },
   missile(state, config, events) {
@@ -183,6 +183,7 @@ OCC.updateCombat = function updateCombat(state, dt, config, { activeMenuId = nul
   if (state.outcome) return { state, events: [] };
   const events = [];
   let next = { ...state, elapsed: state.elapsed + dt };
+  next = { ...next, player: { ...next.player, shield: OCC.updateShield(next.player.shield, dt) } };
   next = OCC.updateHold(next, dt, config, events);
   next = { ...next, upgrades: OCC.updateUpgradeMeters(next.upgrades, dt, activeMenuId, config.upgrades, events) };
   next = OCC.updateDisruptors(next, dt, events);

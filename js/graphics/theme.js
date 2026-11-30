@@ -68,7 +68,8 @@
     },
 
     enemySystems: { laser: '#ff3d68', missile: '#ffb02e', interceptor: '#ff7a3d' },
-    shield: { laser: '#4ef5be', missile: '#3cf0ff' },
+    // displayFullPool: pool size drawn as a full HUD bar / brightest dome (display scale only; the pool has no cap).
+    shield: { laser: '#4ef5be', missile: '#3cf0ff', displayFullPool: 30000 },
     units: { player: '#ffe366', enemy: '#ff4b6e', playerMissile: '#ffb833', disruptor: '#b884ff' },
     energy: '#ffd54a',
     pickup: '#3cf0ff',
