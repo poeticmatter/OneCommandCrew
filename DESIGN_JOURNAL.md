@@ -841,3 +841,13 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** Corrections behave like info steps (fight paused; tap returns to the same step; hold skips the tutorial). Wrong menu: on any action step that expects a menu, opening a different one sends the dial back to COMMAND and shows "THAT'S <MENU> — That's the <MENU> system. Tap <EXPECTED> instead, or hold to skip the tutorial and explore on your own." On STORE 2 ENERGY, opening any menu is the mistake: "To store energy, don't tap: let COMMAND spin. Or hold to skip and explore." Collect: releasing with materials on screen but none collected shows "HOLD LONGER — Keep holding COLLECT until the materials reach the ship."; the step now completes only when materials arrive (or if there was nothing to collect). The MATERIALS step drops 8 materials near the enemy if fewer than 4 are on screen, so there is something to practise on. Picking the wrong slot inside the right menu (e.g. Railgun on the laser step) is not treated as a mistake.
 - **By:** CLAUDE
 - **Notes:** Layout checked in headless Edge.
+
+### 2026-11-30 09:44 — [DESIGN] — Sweet spot multiplies power instead of saving energy
+- **Decision:** The energy-saving sweet spot was unintuitive (obvious once the tutorial had to explain it). The sweet spot now does up to ×2.5, with the start of the sweet spot at ×1.1. Railgun does more damage, laser does more damage, the shield loads more (its pool goes up).
+- **By:** HUMAN
+- **Notes:** Supersedes "spend 50% at the middle". Whether it still saved energy was HUMAN-CHOSE: **no, spends all (chosen)** / keep both.
+
+### 2026-11-30 09:44 — [DESIGN] — Multiplier details (FOR REVIEW)
+- **Decision:** Same band as before (15% of the slot leading up to its middle): ×1.1 at the band's start rising linearly to ×2.5 at the middle; ×1 elsewhere, including just past the middle. Laser: damage × (sweep count unchanged). Railgun: hull and system damage × (system-hit chance unchanged). Shield: pool added ×, still capped at pool capacity. PERFECT = within 3% of the middle. Every Energy action spends all stored energy. Texts updated: tutorial SWEET SPOT ("Tap on the bright band for more power: up to ×2.5 right at its end."), Energy wheel hint "band = ×2.5", title legend, pop "×2.3" / "PERFECT ×2.5".
+- **By:** CLAUDE
+- **Notes:**

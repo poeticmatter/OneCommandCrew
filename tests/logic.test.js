@@ -88,19 +88,25 @@ test('each extra energy adds less laser damage than the one before', () => {
   assert.ok(at(1) - at(0) > at(2) - at(1));
 });
 
-test('a tap at the exact middle gets the full effect but spends only half', () => {
-  const full = OCC.applyEnergyAction(withPlayer({ energy: 4 }), 'laser', 0.9, config).events.find((event) => event.type === 'playerFire');
-  const { state, events } = OCC.applyEnergyAction(withPlayer({ energy: 4 }), 'laser', 0.5, config);
-  assert.strictEqual(events.find((event) => event.type === 'playerFire').damage, full.damage);
-  assert.ok(Math.abs(state.player.energy - 2) < 1e-9);
+test('a tap at the middle of the slot does ×2.5 damage and still spends all energy', () => {
+  const plain = OCC.applyEnergyAction(withPlayer({ energy: 4 }), 'laser', 0.9, config).events.find((event) => event.type === 'playerFire');
+  const { state, events } = OCC.applyEnergyAction(withPlayer({ energy: 4 }), 'laser', OCC.sweetSpotRange(config.energy).peak, config);
+  const boosted = events.find((event) => event.type === 'playerFire');
+  assert.ok(Math.abs(boosted.damage - plain.damage * 2.5) <= 1);
+  assert.strictEqual(state.player.energy, 0);
 });
 
-test('approaching the middle saves part of the energy; just past it saves none', () => {
-  const ramp = config.energy.perfectRampFraction;
-  const nearly = OCC.energySpendFraction(0.5 - ramp / 2, config.energy);
-  assert.ok(nearly > config.energy.perfectSpendFraction && nearly < 1);
-  assert.strictEqual(OCC.energySpendFraction(0.51, config.energy), 1);
-  assert.strictEqual(OCC.energySpendFraction(0.5 - ramp - 0.01, config.energy), 1);
+test('the sweet spot starts at ×1.1, rises toward the middle, and is ×1 just past it', () => {
+  const { rampStart, peak } = OCC.sweetSpotRange(config.energy);
+  assert.ok(Math.abs(OCC.sweetSpotMultiplier(rampStart, config.energy) - 1.1) < 1e-9);
+  const halfway = OCC.sweetSpotMultiplier((rampStart + peak) / 2, config.energy);
+  assert.ok(halfway > 1.1 && halfway < 2.5);
+  assert.strictEqual(OCC.sweetSpotMultiplier(peak + 0.01, config.energy), 1);
+  assert.strictEqual(OCC.sweetSpotMultiplier(rampStart - 0.01, config.energy), 1);
+});
+
+test('a sweet-spot shield adds more to the pool', () => {
+  assert.ok(OCC.raiseShield(null, 1, config.energy, 2).pool > OCC.raiseShield(null, 1, config.energy).pool);
 });
 
 test('more energy raises a bigger, stronger shield that never blocks everything', () => {
@@ -370,7 +376,7 @@ test('slot previews come from the same rules the actions use', () => {
 
 test('a perfect sweet-spot tap is flagged by the game, not guessed by the UI', () => {
   const peak = OCC.sweetSpotRange(config.energy).peak;
-  const { events } = OCC.applyEnergyAction(withPlayer({ energy: 4 }), 'laser', peak, config);
+  const { events } = OCC.applyEnergyAction(withPlayer({ energy: 4 }), 'laser', peak - 0.001, config);
   assert.ok(events.find((event) => event.type === 'energySpent').isPerfect);
 });
 

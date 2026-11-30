@@ -34,7 +34,7 @@
     },
 
     energySpent: (event, game) => {
-      if (event.spendFraction >= 1 || event.storedEnergy <= 0) return;
+      if (event.multiplier <= 1) return;
       const { isPerfect } = event;
       const center = OCC.LAYOUT.wheelCenter;
       if (isPerfect) game.sfx.perfect();
@@ -47,7 +47,7 @@
         color: isPerfect ? OCC.THEME.palette.white : OCC.THEME.energy,
         width: isPerfect ? 8 : 5, life: 0.45,
       });
-      const text = `${isPerfect ? 'PERFECT ' : ''}KEPT ${OCC.formatEnergy(event.energyLeft)}`;
+      const text = `${isPerfect ? 'PERFECT ' : ''}×${event.multiplier.toFixed(1)}`;
       OCC.addPop(game.effects, {
         x: center.x, y: center.y + OCC.LAYOUT.wheelOuterRadius * 0.55,
         text,

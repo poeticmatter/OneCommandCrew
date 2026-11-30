@@ -14,7 +14,7 @@
       subtitle: 'One button. Command the whole crew.',
       legend: [
         { icon: 'energy', color: OCC.THEME.energy, text: 'Wait on COMMAND sections to charge ⚡ energy' },
-        { icon: 'sweetSpot', color: palette.white, text: 'ENERGY uses all — tap mid-slot to keep half' },
+        { icon: 'sweetSpot', color: palette.white, text: 'ENERGY: tap on the bright band for up to ×2.5' },
         { icon: 'deploy', color: OCC.THEME.units.playerMissile, text: 'DEPLOY & SALVAGE: hold, release to finish' },
         { icon: 'upgrade', color: palette.exposed, text: 'Upgrades charge in menus you leave alone' },
       ],

@@ -23,12 +23,13 @@ OCC.CONFIG = {
   // Energy: each untouched COMMAND section stores 1 energy; any Energy action spends all of it.
   // Bonuses follow curve(e) = 1 - (1 - stepFraction)^e, which rises fast at first and never reaches 1.
   energy: {
-    // Sweet spot = the middle of each Energy slot. A tap always gets the effect of ALL stored energy, but spends less
-    // the closer it lands to the middle on the way in: savings ramp up over this fraction of the slot before the middle,
-    // peaking at the middle (spend perfectSpendFraction). Anywhere else, including just past the middle, spends 100%.
+    // Sweet spot = a band leading up to the middle of each Energy slot. A tap there multiplies the action's power:
+    // ×sweetSpotMinMultiplier where the band starts, rising to ×sweetSpotMaxMultiplier at the middle.
+    // Anywhere else, including just past the middle, is ×1. Every Energy action spends all stored energy.
     perfectRampFraction: 0.15,
-    perfectSpendFraction: 0.5,
-    // A tap this close to the best saving counts as PERFECT.
+    sweetSpotMinMultiplier: 1.1,
+    sweetSpotMaxMultiplier: 2.5,
+    // A tap within this fraction of the band's end (the middle) counts as PERFECT.
     perfectTolerance: 0.03,
     // Laser also sweeps the field: destroys 1 enemy missile/drone, +1 per sweepEnergyPerTarget energy (missiles first).
     laser: { baseDamage: 12000, maxBonusMultiplier: 3, stepFraction: 0.3, sweepEnergyPerTarget: 2 },

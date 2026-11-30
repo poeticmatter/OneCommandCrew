@@ -32,10 +32,11 @@ OCC.shieldPoolFor = function shieldPoolFor(energySpent, energyConfig) {
   return between(shield.basePoolAdded, shield.maxPoolAdded, energySpent, shield.stepFraction);
 };
 
-// Raising adds to any existing pool, capped at capacity. shield may be null.
-OCC.raiseShield = function raiseShield(shield, energySpent, energyConfig) {
+// Raising adds to any existing pool, capped at capacity. shield may be null. multiplier: the sweet-spot bonus.
+OCC.raiseShield = function raiseShield(shield, energySpent, energyConfig, multiplier = 1) {
   const current = shield ? shield.pool : 0;
-  return { pool: Math.min(energyConfig.shield.poolCapacity, current + OCC.shieldPoolFor(energySpent, energyConfig)) };
+  const added = OCC.shieldPoolFor(energySpent, energyConfig) * multiplier;
+  return { pool: Math.min(energyConfig.shield.poolCapacity, current + added) };
 };
 
 // attackKind: 'laser' (lasers and similar, including drone fire) or 'missile'. shield may be null.
@@ -55,22 +56,31 @@ OCC.absorbIntoShield = function absorbIntoShield(shield, blockedDamage, energyCo
 
 // Fraction of stored energy a tap spends, from where in the slot it landed (0 = slot start, 1 = slot end).
 // Savings rise through the ramp before the middle, peak at the middle, and stop right after it.
-// The sweet spot as fractions of an Energy slot: savings start at rampStart and peak at peak (mid-slot).
+// The sweet spot as fractions of an Energy slot: the multiplier starts at rampStart and peaks at peak (mid-slot).
 OCC.sweetSpotRange = function sweetSpotRange(energyConfig) {
   const peak = 0.5;
   return { rampStart: peak - energyConfig.perfectRampFraction, peak };
 };
 
-OCC.energySpendFraction = function energySpendFraction(positionInSlot, energyConfig) {
+// How close to the middle a tap landed, 0 at the start of the band to 1 at the middle; null outside the band.
+function sweetSpotCloseness(positionInSlot, energyConfig) {
   const { rampStart, peak } = OCC.sweetSpotRange(energyConfig);
-  if (positionInSlot < rampStart || positionInSlot > peak) return 1;
-  const closeness = (positionInSlot - rampStart) / (peak - rampStart);
-  return 1 - closeness * (1 - energyConfig.perfectSpendFraction);
+  if (positionInSlot < rampStart || positionInSlot > peak) return null;
+  return (positionInSlot - rampStart) / (peak - rampStart);
+}
+
+// Power multiplier for an Energy tap at this point in the slot (×1 outside the sweet spot).
+OCC.sweetSpotMultiplier = function sweetSpotMultiplier(positionInSlot, energyConfig) {
+  const closeness = sweetSpotCloseness(positionInSlot, energyConfig);
+  if (closeness === null) return 1;
+  const { sweetSpotMinMultiplier: min, sweetSpotMaxMultiplier: max } = energyConfig;
+  return min + (max - min) * closeness;
 };
 
-// A tap within perfectTolerance of the best possible saving counts as PERFECT.
-OCC.isPerfectSpend = function isPerfectSpend(spendFraction, energyConfig) {
-  return spendFraction <= energyConfig.perfectSpendFraction + energyConfig.perfectTolerance;
+// A tap this close to the middle counts as PERFECT (for feedback and the run log).
+OCC.isPerfectTap = function isPerfectTap(positionInSlot, energyConfig) {
+  const closeness = sweetSpotCloseness(positionInSlot, energyConfig);
+  return closeness !== null && closeness >= 1 - energyConfig.perfectTolerance;
 };
 
 // What each Energy action would do right now with the stored energy (for slot previews).

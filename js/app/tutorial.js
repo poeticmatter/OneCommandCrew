@@ -23,7 +23,7 @@ const collectedSomething = (events, combat) => hasEvent(events, (event) => event
 OCC.TUTORIAL_STEPS = [
   { kind: 'info', target: 'commandWheel', label: 'COMMAND MODULE', body: ['The dial spins until you', 'tap a subsystem.'] },
   { kind: 'action', target: 'menu:energy:laser', label: 'GO INTO ENERGY', body: [], expectWheel: 'energy', isDone: isInWheel('energy') },
-  { kind: 'info', target: 'sweetSpot:laser', label: 'SWEET SPOT', body: ['Energy actions use all your', 'energy. Tap mid-slot, on the', 'bright band, to spend less.'] },
+  { kind: 'info', target: 'sweetSpot:laser', label: 'SWEET SPOT', body: ['Tap on the bright band for', 'more power: up to ×2.5', 'right at its end.'] },
   { kind: 'action', target: 'menu:energy:laser', label: 'FIRE THE LASER', body: [], expectWheel: 'energy', isDone: (events) => hasEvent(events, (event) => event.type === 'playerFire' && event.weaponId === 'laser') },
   { kind: 'action', target: 'menu:deploy:interceptors', label: 'GO INTO DEPLOY', body: [], expectWheel: 'deploy', isDone: isInWheel('deploy') },
   { kind: 'info', target: 'menu:deploy:interceptors', label: 'HOLD TO DEPLOY', body: ['Hold to load more.', 'Release to launch.', 'Each costs 1 ammo.'] },

@@ -24,30 +24,31 @@ function sweepField(state, count, events) {
 
 const ENERGY_ACTIONS = {
   // Hits the hull and sweeps the field: 1 enemy missile/drone, +1 per sweepEnergyPerTarget energy.
-  laser(state, energySpent, config, events) {
-    const damage = OCC.laserDamageFor(energySpent, config.energy);
+  laser(state, energySpent, multiplier, config, events) {
+    const damage = Math.round(OCC.laserDamageFor(energySpent, config.energy) * multiplier);
     const hit = OCC.hitEnemy(state, { hullDamage: damage, systemDamage: 0 }, config, events);
     const sweepCount = OCC.laserSweepCountFor(energySpent, config.energy);
     events.push({ type: 'playerFire', weaponId: 'laser', damage, hullDamage: hit.totalHullDamage, systemDamage: 0, sweepCount, hullAfter: hit.state.enemy.hull });
     return sweepField(hit.state, sweepCount, events);
   },
   // Always hits the hull; may also hit the exposed system (more energy = better odds).
-  railgun(state, energySpent, config, events) {
+  railgun(state, energySpent, multiplier, config, events) {
     const railgun = config.energy.railgun;
     const systemChance = OCC.railgunSystemChanceFor(energySpent, config.energy);
     const isSystemHit = Math.random() < systemChance;
-    const systemDamage = isSystemHit ? railgun.systemDamage : 0;
-    const hit = OCC.hitEnemy(state, { hullDamage: railgun.hullDamage, systemDamage }, config, events);
+    const hullDamage = Math.round(railgun.hullDamage * multiplier);
+    const systemDamage = isSystemHit ? Math.round(railgun.systemDamage * multiplier) : 0;
+    const hit = OCC.hitEnemy(state, { hullDamage, systemDamage }, config, events);
     events.push({
-      type: 'playerFire', weaponId: 'railgun', damage: railgun.hullDamage + systemDamage, hullDamage: hit.totalHullDamage,
+      type: 'playerFire', weaponId: 'railgun', damage: hullDamage + systemDamage, hullDamage: hit.totalHullDamage,
       systemDamage, systemId: isSystemHit ? hit.systemId : null, systemChance, isSystemHit, hullAfter: hit.state.enemy.hull,
     });
     return hit.state;
   },
   // Raising a shield adds to the current pool.
-  shield(state, energySpent, config, events) {
+  shield(state, energySpent, multiplier, config, events) {
     const poolBefore = state.player.shield ? state.player.shield.pool : 0;
-    const shield = OCC.raiseShield(state.player.shield, energySpent, config.energy);
+    const shield = OCC.raiseShield(state.player.shield, energySpent, config.energy, multiplier);
     events.push({
       type: 'shieldRaised', poolBefore, poolAfter: shield.pool,
       laserReduction: OCC.shieldReduction(shield, 'laser', config.energy), missileReduction: OCC.shieldReduction(shield, 'missile', config.energy),
@@ -56,16 +57,14 @@ const ENERGY_ACTIONS = {
   },
 };
 
-// The effect always uses all stored energy; a tap near the slot's middle spends only part of it (see energySpendFraction).
+// Every Energy action spends all stored energy; a tap in the sweet spot multiplies its power.
 OCC.applyEnergyAction = function applyEnergyAction(state, actionId, positionInSlot, config) {
   const storedEnergy = state.player.energy;
-  const spendFraction = OCC.energySpendFraction(positionInSlot, config.energy);
-  const energySpent = storedEnergy * spendFraction;
-  const energyLeft = storedEnergy - energySpent;
-  const isPerfect = OCC.isPerfectSpend(spendFraction, config.energy);
-  const events = [{ type: 'energySpent', actionId, storedEnergy, energySpent, energyLeft, spendFraction, isPerfect }];
-  const drained = { ...state, player: { ...state.player, energy: energyLeft } };
-  const acted = ENERGY_ACTIONS[actionId](drained, storedEnergy, config, events);
+  const multiplier = OCC.sweetSpotMultiplier(positionInSlot, config.energy);
+  const isPerfect = OCC.isPerfectTap(positionInSlot, config.energy);
+  const events = [{ type: 'energySpent', actionId, storedEnergy, multiplier, isPerfect }];
+  const drained = { ...state, player: { ...state.player, energy: 0 } };
+  const acted = ENERGY_ACTIONS[actionId](drained, storedEnergy, multiplier, config, events);
   return { state: OCC.withOutcome(OCC.spawnDrops(acted, events, config), events), events };
 };
 
