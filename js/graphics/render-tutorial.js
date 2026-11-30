@@ -68,6 +68,7 @@
   function resolveRings(view, target) {
     const { layout } = view;
     if (target.startsWith('menu:')) return [menuTarget(view, target)].filter(Boolean);
+    if (target.startsWith('mainSlot:')) return [slotTarget(view, OCC.MAIN_WHEEL, target.split(':')[1])].filter(Boolean);
     if (target === 'enemyHull') return [DREADNOUGHT_RING];
     if (target === 'enemyHullBar') return [barHighlight(layout.enemyHullBar)];
     if (target === 'exposedSystem') return [{ ...OCC.systemPoint(view.combat.enemy.exposedId), r: HARDPOINT_RING_RADIUS }];

@@ -431,3 +431,40 @@ test('a go-into step completes once the dial is in that menu', () => {
   assert.ok(!OCC.isTutorialActionDone(tutorial, [], fresh(), OCC.createNav()));
   assert.ok(OCC.isTutorialActionDone(tutorial, [], fresh(), { ...OCC.createNav(), wheelId: 'deploy' }));
 });
+
+test('opening the wrong menu during a go-into step triggers a correction', () => {
+  const tutorial = tutorialAt('GO INTO ENERGY');
+  const detour = OCC.tutorialMistake(tutorial, [], fresh(), { ...OCC.createNav(), wheelId: 'deploy' });
+  assert.strictEqual(detour.label, "THAT'S DEPLOY");
+  assert.ok(OCC.isTutorialInfoStep(OCC.withTutorialDetour(tutorial, detour)));
+});
+
+test('the right menu is not a mistake', () => {
+  assert.strictEqual(OCC.tutorialMistake(tutorialAt('GO INTO ENERGY'), [], fresh(), { ...OCC.createNav(), wheelId: 'energy' }), null);
+});
+
+test('opening any menu while storing energy is a mistake', () => {
+  const detour = OCC.tutorialMistake(tutorialAt('STORE 2 ENERGY'), [], fresh(), { ...OCC.createNav(), wheelId: 'energy' });
+  assert.strictEqual(detour.mistake, 'wrongMenu');
+});
+
+test('tapping through a correction returns to the same step', () => {
+  const tutorial = tutorialAt('GO INTO ENERGY');
+  const corrected = OCC.withTutorialDetour(tutorial, { kind: 'info', label: 'X', body: [] });
+  const back = OCC.advanceTutorial(corrected);
+  assert.strictEqual(back.stepIndex, tutorial.stepIndex);
+  assert.strictEqual(back.detour, null);
+});
+
+test('letting go of Collect before materials arrive explains to hold longer', () => {
+  const tutorial = tutorialAt('COLLECT MATERIALS');
+  const withPickups = OCC.spawnMaterials(fresh(), { x: 360, y: 200, value: 4 });
+  const events = [{ type: 'holdEnd', id: 'collect', collected: 0 }];
+  assert.strictEqual(OCC.tutorialMistake(tutorial, events, withPickups, OCC.createNav()).label, 'HOLD LONGER');
+  assert.ok(!OCC.isTutorialActionDone(tutorial, events, withPickups, OCC.createNav()));
+});
+
+test('the Collect step completes when materials reach the ship', () => {
+  const events = [{ type: 'holdEnd', id: 'collect', collected: 3 }];
+  assert.ok(OCC.isTutorialActionDone(tutorialAt('COLLECT MATERIALS'), events, fresh(), OCC.createNav()));
+});

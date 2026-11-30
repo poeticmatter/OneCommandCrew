@@ -831,3 +831,13 @@ Exact times for these were not recorded; they happened before the build started 
 - **By:** HUMAN-MODIFIED
 - **Options considered:** Starlight's suggestion "reduce hull to 0 to destroy the dreadnought" (or better phrasing) → Claude's wording **DREADNOUGHT HULL — "Bring it to zero to destroy the dreadnought."**
 - **Notes:** The hull bar is highlighted with a bracketed box (a ring can't wrap a wide bar). Labels for top-of-screen targets now hang below the dreadnought instead of over its hull (CLAUDE presentation).
+
+### 2026-11-30 09:34 — [DESIGN] — Tutorial branches on mistakes
+- **Decision:** If the player makes a "mistake" the tutorial branches. Going into the wrong menu (e.g. Deploy on the Energy step) brings them back, with: that is the deploy system, click on energy or skip the tutorial to explore yourself. Not holding Collect long enough explains that they need to hold until the materials reach the ship.
+- **By:** HUMAN
+- **Notes:**
+
+### 2026-11-30 09:34 — [DESIGN] — Tutorial correction details (FOR REVIEW)
+- **Decision:** Corrections behave like info steps (fight paused; tap returns to the same step; hold skips the tutorial). Wrong menu: on any action step that expects a menu, opening a different one sends the dial back to COMMAND and shows "THAT'S <MENU> — That's the <MENU> system. Tap <EXPECTED> instead, or hold to skip the tutorial and explore on your own." On STORE 2 ENERGY, opening any menu is the mistake: "To store energy, don't tap: let COMMAND spin. Or hold to skip and explore." Collect: releasing with materials on screen but none collected shows "HOLD LONGER — Keep holding COLLECT until the materials reach the ship."; the step now completes only when materials arrive (or if there was nothing to collect). The MATERIALS step drops 8 materials near the enemy if fewer than 4 are on screen, so there is something to practise on. Picking the wrong slot inside the right menu (e.g. Railgun on the laser step) is not treated as a mistake.
+- **By:** CLAUDE
+- **Notes:** Layout checked in headless Edge.

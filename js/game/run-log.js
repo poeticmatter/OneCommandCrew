@@ -81,6 +81,7 @@ const ENTRY_FORMATTERS = {
   materialsCollected: () => null,
   materialsLost: () => null,
   tutorialStep: (entry) => `tutorial step ${entry.stepIndex + 1}: ${entry.label}`,
+  tutorialDetour: (entry) => `tutorial correction: ${entry.label}`,
   tutorialEnd: (entry) => (entry.isSkipped ? `tutorial skipped at step ${entry.stepIndex + 1}` : 'tutorial finished'),
   won: () => 'ENEMY DESTROYED',
   lost: () => 'HULL BREACHED',

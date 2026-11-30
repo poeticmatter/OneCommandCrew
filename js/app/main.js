@@ -63,6 +63,7 @@ window.OCC = window.OCC || {};
   }
 
   function advanceTutorial() {
+    const wasDetour = Boolean(game.tutorial.detour);
     const next = OCC.advanceTutorial(game.tutorial);
     if (!next) {
       endTutorial({ isSkipped: false });
@@ -70,7 +71,29 @@ window.OCC = window.OCC || {};
     }
     game.tutorial = next;
     game.sfx.select();
-    recordEntries([{ type: 'tutorialStep', stepIndex: next.stepIndex, label: OCC.tutorialStep(next).label }]);
+    if (wasDetour) return;
+    const step = OCC.tutorialStep(next);
+    recordEntries([{ type: 'tutorialStep', stepIndex: next.stepIndex, label: step.label }]);
+    if (step.ensureMaterials) dropPracticeMaterials();
+  }
+
+  // The Collect practice needs something to collect; earlier drops have usually drifted away by then.
+  function dropPracticeMaterials() {
+    const practice = OCC.TUTORIAL_PRACTICE_MATERIALS;
+    const onScreen = game.combat.pickups.reduce((total, pickup) => total + pickup.value, 0);
+    if (onScreen >= practice.minimumOnScreen) return;
+    game.combat = OCC.spawnMaterials(game.combat, { ...practice.at, value: practice.value });
+  }
+
+  // Wrong menu → back to COMMAND with a correction; Collect let go too early → a correction.
+  function handleTutorialMistake(events) {
+    const detour = OCC.tutorialMistake(game.tutorial, events, game.combat, game.nav);
+    if (!detour) return false;
+    if (detour.mistake === 'wrongMenu') game.nav = OCC.returnToMainWheel(game.nav, game.config);
+    game.tutorial = OCC.withTutorialDetour(game.tutorial, detour);
+    game.sfx.dud();
+    recordEntries([{ type: 'tutorialDetour', label: detour.label }]);
+    return true;
   }
 
   function isTutorialReading() {
@@ -80,7 +103,8 @@ window.OCC = window.OCC || {};
   // Called with the events of every combat change, and once a frame with none (for steps that
   // depend on state, like which wheel the dial is on or how much energy is stored).
   function checkTutorialAction(events) {
-    if (game.tutorial && OCC.isTutorialActionDone(game.tutorial, events, game.combat, game.nav)) {
+    if (!game.tutorial || handleTutorialMistake(events)) return;
+    if (OCC.isTutorialActionDone(game.tutorial, events, game.combat, game.nav)) {
       game.sfx.perfect();
       advanceTutorial();
     }
@@ -233,7 +257,7 @@ window.OCC = window.OCC || {};
   function tutorialView() {
     if (!game.tutorial) return null;
     return {
-      step: OCC.tutorialStep(game.tutorial), stepIndex: game.tutorial.stepIndex, stepCount: OCC.TUTORIAL_STEPS.length,
+      step: OCC.tutorialCallout(game.tutorial), stepIndex: game.tutorial.stepIndex, stepCount: OCC.TUTORIAL_STEPS.length,
       stepAge: game.tutorial.stepAge, skipProgress: OCC.tutorialSkipProgress(game.tutorial, game.time),
     };
   }
