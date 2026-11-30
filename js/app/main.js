@@ -77,8 +77,10 @@ window.OCC = window.OCC || {};
     return Boolean(game.tutorial) && OCC.isTutorialInfoStep(game.tutorial);
   }
 
+  // Called with the events of every combat change, and once a frame with none (for steps that
+  // depend on state, like which wheel the dial is on or how much energy is stored).
   function checkTutorialAction(events) {
-    if (game.tutorial && OCC.isTutorialActionDone(game.tutorial, events, game.combat)) {
+    if (game.tutorial && OCC.isTutorialActionDone(game.tutorial, events, game.combat, game.nav)) {
       game.sfx.perfect();
       advanceTutorial();
     }
@@ -205,6 +207,7 @@ window.OCC = window.OCC || {};
     }
     applyCombatResult(OCC.updateCombat(game.combat, dt, game.config, { activeMenuId: activeMenuId() }));
     autoReleaseIfStuck();
+    checkTutorialAction([]);
     if (!game.combat.outcome) return;
     game.endDelay += realDt;
     if (game.endDelay >= END_SCREEN_DELAY_SECONDS) {

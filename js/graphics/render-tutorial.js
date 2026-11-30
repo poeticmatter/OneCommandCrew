@@ -9,6 +9,8 @@
   const DRAW_ON_SECONDS = 0.35;
   const LABEL_SIZE = 30;
   const CAPTION_SIZE = 15;
+  const BODY_SIZE = 20;
+  const BODY_LINE_HEIGHT = 25;
   const DIM_ALPHA = 0.55;
   const WHITE = '#ffffff';
   // Matches the dreadnought hull drawn in render-ships.js (translated to 360, 146).
@@ -31,6 +33,20 @@
     return { x: layout.wheelCenter.x + Math.cos(angle) * radius, y: layout.wheelCenter.y + Math.sin(angle) * radius, r: 58 };
   }
 
+  // The bright sweet-spot band on an Energy slot (only visible inside the Energy wheel).
+  function sweetSpotTarget(view, slotId) {
+    if (view.nav.wheelId !== OCC.ENERGY_WHEEL) return slotTarget(view, OCC.MAIN_WHEEL, OCC.ENERGY_WHEEL);
+    const { layout } = view;
+    const segment = OCC.wheelLayout(view.wheels[OCC.ENERGY_WHEEL], view.combat, view.config).find((candidate) => candidate.slot.id === slotId);
+    if (!segment) return null;
+    const range = OCC.sweetSpotRange(view.config.energy);
+    const span = segment.end - segment.start;
+    const bandMiddle = segment.start + ((range.rampStart + range.peak) / 2) * span;
+    const angle = angleAt(bandMiddle);
+    const radius = layout.wheelOuterRadius + 8;
+    return { x: layout.wheelCenter.x + Math.cos(angle) * radius, y: layout.wheelCenter.y + Math.sin(angle) * radius, r: 34 };
+  }
+
   // "menu:energy:laser" — on COMMAND, circle the Energy slot; inside Energy, circle Laser.
   function menuTarget(view, target) {
     const [, menuId, slotId] = target.split(':');
@@ -44,6 +60,8 @@
     const { layout } = view;
     if (target.startsWith('menu:')) return [menuTarget(view, target)].filter(Boolean);
     if (target === 'enemyHull') return [DREADNOUGHT_RING];
+    if (target === 'exposedSystem') return [{ ...OCC.systemPoint(view.combat.enemy.exposedId), r: HARDPOINT_RING_RADIUS }];
+    if (target.startsWith('sweetSpot:')) return [sweetSpotTarget(view, target.split(':')[1])].filter(Boolean);
     if (target === 'enemySystems') {
       const ids = ['laser', 'missile', 'interceptor'];
       return ids.map((systemId) => ({ ...OCC.systemPoint(systemId), r: HARDPOINT_RING_RADIUS }));
@@ -70,9 +88,10 @@
 
   // First guess for the elbow: diagonally out from the ring toward the screen's middle band,
   // or straight above the wheel for anything on it.
-  function elbowFor(target, horizontal, layout, size) {
+  function elbowFor(target, horizontal, layout, size, belowHeight) {
     if (isOnWheel(target, layout)) {
-      return { x: target.x + horizontal * LEADER_DIAGONAL * 0.6, y: layout.wheelCenter.y - wheelClearance(layout) - ABOVE_WHEEL_GAP };
+      const y = layout.wheelCenter.y - wheelClearance(layout) - ABOVE_WHEEL_GAP - belowHeight;
+      return { x: target.x + horizontal * LEADER_DIAGONAL * 0.6, y };
     }
     const vertical = target.y < size.height / 2 ? 1 : -1;
     const reach = target.r * Math.SQRT1_2 + LEADER_DIAGONAL;
@@ -81,12 +100,13 @@
 
   // Leader: from the ring's edge toward the elbow, then flat under the label. Of the two horizontal
   // directions it takes the one needing less correction, then slides the label inward onto the screen.
-  function leaderPath(target, blockWidth, layout, size) {
+  function leaderPath(target, block, layout, size) {
+    const blockWidth = block.width;
     const underlineLength = blockWidth + UNDERLINE_PADDING;
     const minX = SCREEN_MARGIN;
     const maxX = size.width - SCREEN_MARGIN;
     const pathFor = (horizontal) => {
-      const elbow = elbowFor(target, horizontal, layout, size);
+      const elbow = elbowFor(target, horizontal, layout, size, block.belowHeight);
       const end = { x: elbow.x + horizontal * underlineLength, y: elbow.y };
       const overflow = Math.max(0, Math.max(elbow.x, end.x) - maxX) + Math.max(0, minX - Math.min(elbow.x, end.x));
       return { elbow, end, horizontal, overflow };
@@ -95,7 +115,7 @@
     const flipped = pathFor(-preferred.horizontal);
     const path = flipped.overflow < preferred.overflow ? flipped : preferred;
     const shift = path.horizontal > 0 ? -Math.max(0, path.end.x - maxX) : Math.max(0, minX - path.end.x);
-    const clampY = (y) => Math.max(70, Math.min(size.height - 60, y));
+    const clampY = (y) => Math.max(70, Math.min(size.height - 30 - block.belowHeight, y));
     const elbow = { x: path.elbow.x + shift, y: clampY(path.elbow.y) };
     const end = { x: path.end.x + shift, y: elbow.y };
     const toElbow = Math.atan2(elbow.y - target.y, elbow.x - target.x);
@@ -219,16 +239,24 @@
     ctx.restore();
   }
 
+  function belowHeightFor(step) {
+    return 12 + step.body.length * BODY_LINE_HEIGHT + 26;
+  }
+
   function drawLabel(ctx, path, tutorial, isReading) {
     const align = path.horizontal > 0 ? 'left' : 'right';
     const textX = path.elbow.x + path.horizontal * (UNDERLINE_PADDING / 2);
     OCC.drawText(ctx, tutorial.step.label, textX, path.elbow.y - 10, { size: LABEL_SIZE, color: WHITE, align, baseline: 'bottom', weight: 900 });
-    OCC.drawText(ctx, captionFor(tutorial, isReading), textX, path.elbow.y + 10, { size: CAPTION_SIZE, color: 'rgba(255,255,255,0.7)', align, baseline: 'top', weight: 700 });
+    tutorial.step.body.forEach((line, index) => {
+      OCC.drawText(ctx, line, textX, path.elbow.y + 12 + index * BODY_LINE_HEIGHT, { size: BODY_SIZE, color: WHITE, align, baseline: 'top', weight: 600 });
+    });
+    const captionY = path.elbow.y + 12 + tutorial.step.body.length * BODY_LINE_HEIGHT + (tutorial.step.body.length ? 6 : 0);
+    OCC.drawText(ctx, captionFor(tutorial, isReading), textX, captionY - (tutorial.step.body.length ? 0 : 2), { size: CAPTION_SIZE, color: 'rgba(255,255,255,0.7)', align, baseline: 'top', weight: 700 });
     if (isReading && tutorial.skipProgress > 0) {
       const width = Math.abs(path.end.x - path.elbow.x);
       const left = path.horizontal > 0 ? path.elbow.x : path.end.x;
       ctx.fillStyle = WHITE;
-      ctx.fillRect(left, path.elbow.y + 32, width * tutorial.skipProgress, 3);
+      ctx.fillRect(left, captionY + 22, width * tutorial.skipProgress, 3);
     }
   }
 
@@ -251,12 +279,16 @@
     if (rings.length === 0) return;
     const isReading = tutorial.step.kind === 'info';
     if (isReading) drawSpotlight(ctx, rings, size);
-    const blockWidth = Math.max(
-      textWidth(ctx, tutorial.step.label, LABEL_SIZE, 900),
-      textWidth(ctx, captionFor(tutorial, isReading), CAPTION_SIZE, 700),
-      120,
-    );
-    const path = leaderPath(rings[0], blockWidth, view.layout, size);
+    const block = {
+      width: Math.max(
+        textWidth(ctx, tutorial.step.label, LABEL_SIZE, 900),
+        textWidth(ctx, captionFor(tutorial, isReading), CAPTION_SIZE, 700),
+        ...tutorial.step.body.map((line) => textWidth(ctx, line, BODY_SIZE, 600)),
+        120,
+      ),
+      belowHeight: belowHeightFor(tutorial.step),
+    };
+    const path = leaderPath(rings[0], block, view.layout, size);
     rings.forEach((ring) => drawTargetRing(ctx, ring, view.time));
     const drawFraction = Math.min(1, tutorial.stepAge / DRAW_ON_SECONDS);
     drawLeader(ctx, path, drawFraction, view.time);

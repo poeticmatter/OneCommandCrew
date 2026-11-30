@@ -1,6 +1,6 @@
-// First-run tutorial: a sequence of callouts. Info steps pause the fight and advance on tap (hold skips the
-// tutorial); action steps let the player play at reduced fight speed and advance when the action happens.
-// Steps only name things and set goals — how to do them is left for the player to discover.
+// First-run tutorial: a sequence of callouts that introduce each subsystem and how it is used.
+// Info steps pause the fight and advance on tap (hold skips the tutorial); action steps let the player play
+// at reduced fight speed and advance when the action happens.
 window.OCC = window.OCC || {};
 
 OCC.TUTORIAL = {
@@ -10,21 +10,27 @@ OCC.TUTORIAL = {
 };
 
 const hasEvent = (events, predicate) => events.some(predicate);
+const isInWheel = (wheelId) => (events, combat, nav) => nav.wheelId === wheelId;
 
 // target: what the callout circles (resolved to screen positions by graphics/render-tutorial.js).
+// body: short lines under the label (keep each line short; they are not wrapped).
+// isDone(events, combat, nav): when an action step is complete.
 OCC.TUTORIAL_STEPS = [
-  { kind: 'info', target: 'enemyHull', label: 'DREADNOUGHT' },
-  { kind: 'info', target: 'enemySystems', label: 'ITS SYSTEMS' },
-  { kind: 'info', target: 'playerHull', label: 'YOUR HULL' },
-  { kind: 'info', target: 'commandWheel', label: 'COMMAND' },
-  { kind: 'info', target: 'energyReadout', label: 'ENERGY' },
-  { kind: 'action', target: 'energyReadout', label: 'STORE 2 ENERGY', isDone: (events, combat) => combat.player.energy >= 2 },
-  { kind: 'action', target: 'menu:energy:laser', label: 'FIRE THE LASER', isDone: (events) => hasEvent(events, (event) => event.type === 'playerFire' && event.weaponId === 'laser') },
-  { kind: 'action', target: 'menu:energy:shield', label: 'RAISE A SHIELD', isDone: (events) => hasEvent(events, (event) => event.type === 'shieldRaised') },
-  { kind: 'action', target: 'menu:deploy:interceptors', label: 'DEPLOY INTERCEPTORS', isDone: (events) => hasEvent(events, (event) => event.type === 'deployLaunched' && event.itemId === 'interceptors') },
-  { kind: 'action', target: 'menu:salvage:collect', label: 'COLLECT MATERIALS', isDone: (events) => hasEvent(events, (event) => event.type === 'holdEnd' && event.id === 'collect') },
-  { kind: 'info', target: 'commandWheel', label: 'UPGRADES APPEAR HERE' },
-  { kind: 'info', target: 'enemyHull', label: 'DESTROY IT' },
+  { kind: 'info', target: 'commandWheel', label: 'COMMAND MODULE', body: ['The dial spins until you', 'tap a subsystem.'] },
+  { kind: 'action', target: 'menu:energy:laser', label: 'GO INTO ENERGY', body: [], isDone: isInWheel('energy') },
+  { kind: 'info', target: 'sweetSpot:laser', label: 'SWEET SPOT', body: ['Energy actions use all your', 'energy. Tap mid-slot, on the', 'bright band, to spend less.'] },
+  { kind: 'action', target: 'menu:energy:laser', label: 'FIRE THE LASER', body: [], isDone: (events) => hasEvent(events, (event) => event.type === 'playerFire' && event.weaponId === 'laser') },
+  { kind: 'action', target: 'menu:deploy:interceptors', label: 'GO INTO DEPLOY', body: [], isDone: isInWheel('deploy') },
+  { kind: 'info', target: 'menu:deploy:interceptors', label: 'HOLD TO DEPLOY', body: ['Hold to load more.', 'Release to launch.', 'Each costs 1 ammo.'] },
+  { kind: 'action', target: 'menu:deploy:interceptors', label: 'DEPLOY INTERCEPTORS', body: [], isDone: (events) => hasEvent(events, (event) => event.type === 'deployLaunched' && event.itemId === 'interceptors') },
+  { kind: 'action', target: 'menu:salvage:collect', label: 'GO INTO SALVAGE', body: [], isDone: isInWheel('salvage') },
+  { kind: 'info', target: 'menu:salvage:collect', label: 'MATERIALS', body: ['Hold COLLECT to pull in', 'drifting materials. Spend', 'them on AMMO and REPAIR.'] },
+  { kind: 'action', target: 'menu:salvage:collect', label: 'COLLECT MATERIALS', body: [], isDone: (events) => hasEvent(events, (event) => event.type === 'holdEnd' && event.id === 'collect') },
+  { kind: 'info', target: 'energyReadout', label: 'STORING ENERGY', body: ['Leave COMMAND alone: each', 'full section it passes', 'stores 1 ⚡ energy.'] },
+  { kind: 'action', target: 'energyReadout', label: 'STORE 2 ENERGY', body: [], isDone: (events, combat) => combat.player.energy >= 2 },
+  { kind: 'info', target: 'enemySystems', label: 'ENEMY SYSTEMS', body: ['Each one fires when its', 'countdown runs out.'] },
+  { kind: 'info', target: 'exposedSystem', label: 'EXPOSED', body: ['Your railgun damages', 'exposed systems.'] },
+  { kind: 'info', target: 'enemyHull', label: 'DESTROY IT', body: [] },
 ];
 
 OCC.createTutorial = function createTutorial() {
@@ -47,9 +53,9 @@ OCC.advanceTutorial = function advanceTutorial(tutorial) {
   return { stepIndex, stepAge: 0, pressedAt: null };
 };
 
-OCC.isTutorialActionDone = function isTutorialActionDone(tutorial, events, combat) {
+OCC.isTutorialActionDone = function isTutorialActionDone(tutorial, events, combat, nav) {
   const step = OCC.tutorialStep(tutorial);
-  return step.kind === 'action' && step.isDone(events, combat);
+  return step.kind === 'action' && step.isDone(events, combat, nav);
 };
 
 // How far a held press is toward skipping the tutorial (0..1).

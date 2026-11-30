@@ -815,3 +815,13 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** Rendered every tutorial step in headless Edge and fixed what showed up: labels ran off the screen edge (placement now measures label + caption and slides the label on screen); ITS SYSTEMS now rings all three hardpoints and DREADNOUGHT rings the ship itself (targets can have several rings; the spotlight cuts a hole for each); labels for anything on the wheel go in the open space above it, with the leader running from the ring toward the label.
 - **By:** CLAUDE
 - **Notes:** Starlight asked Claude to check label placement itself.
+
+### 2026-11-30 09:22 — [DESIGN] — Tutorial explains, not just points
+- **Decision:** The tutorial needs to explain more. Order: this is your command module (it spins until you click a subsystem) → go into Energy and explain the sweet spot → go to Deploy and explain hold-to-deploy → go to Salvage and explain collecting and using materials → explain storing energy → explain the countdowns on enemy systems → explain exposed, vaguely ("your railgun will deal damage to exposed systems").
+- **By:** HUMAN
+- **Notes:** Supersedes "don't explain interactions" and the earlier 12-step list.
+
+### 2026-11-30 09:22 — [DESIGN] — Tutorial wording and extra steps (FOR REVIEW)
+- **Decision:** 15 steps: COMMAND MODULE · GO INTO ENERGY · SWEET SPOT · FIRE THE LASER · GO INTO DEPLOY · HOLD TO DEPLOY · DEPLOY INTERCEPTORS · GO INTO SALVAGE · MATERIALS · COLLECT MATERIALS · STORING ENERGY · STORE 2 ENERGY · ENEMY SYSTEMS · EXPOSED · DESTROY IT. Body text: "The dial spins until you tap a subsystem." / "Energy actions use all your energy. Tap mid-slot, on the bright band, to spend less." / "Hold to load more. Release to launch. Each costs 1 ammo." / "Hold COLLECT to pull in drifting materials. Spend them on AMMO and REPAIR." / "Leave COMMAND alone: each full section it passes stores 1 ⚡ energy." / "Each one fires when its countdown runs out." / "Your railgun damages exposed systems." The do-it steps (fire laser, deploy interceptors, collect, store 2 energy) and the closing DESTROY IT are Claude's additions; the shield step was dropped (not in Starlight's list).
+- **By:** CLAUDE
+- **Notes:** Layout checked in headless Edge for all 15 steps.

@@ -406,14 +406,14 @@ test('an action step completes only when the player does that action', () => {
   const tutorial = tutorialAt('FIRE THE LASER');
   const laser = [{ type: 'playerFire', weaponId: 'laser' }];
   const railgun = [{ type: 'playerFire', weaponId: 'railgun' }];
-  assert.ok(OCC.isTutorialActionDone(tutorial, laser, fresh()));
-  assert.ok(!OCC.isTutorialActionDone(tutorial, railgun, fresh()));
+  assert.ok(OCC.isTutorialActionDone(tutorial, laser, fresh(), OCC.createNav()));
+  assert.ok(!OCC.isTutorialActionDone(tutorial, railgun, fresh(), OCC.createNav()));
 });
 
 test('the store-energy step completes from game state, whatever events arrive', () => {
   const tutorial = tutorialAt('STORE 2 ENERGY');
-  assert.ok(!OCC.isTutorialActionDone(tutorial, [], withPlayer({ energy: 1 })));
-  assert.ok(OCC.isTutorialActionDone(tutorial, [], withPlayer({ energy: 2 })));
+  assert.ok(!OCC.isTutorialActionDone(tutorial, [], withPlayer({ energy: 1 }), OCC.createNav()));
+  assert.ok(OCC.isTutorialActionDone(tutorial, [], withPlayer({ energy: 2 }), OCC.createNav()));
 });
 
 test('holding long enough on an info step reaches full skip progress', () => {
@@ -424,4 +424,10 @@ test('holding long enough on an info step reaches full skip progress', () => {
 
 test('blocked browser storage means the tutorial shows instead of crashing', () => {
   assert.strictEqual(OCC.isTutorialDone(), false); // node has no localStorage
+});
+
+test('a go-into step completes once the dial is in that menu', () => {
+  const tutorial = tutorialAt('GO INTO DEPLOY');
+  assert.ok(!OCC.isTutorialActionDone(tutorial, [], fresh(), OCC.createNav()));
+  assert.ok(OCC.isTutorialActionDone(tutorial, [], fresh(), { ...OCC.createNav(), wheelId: 'deploy' }));
 });
