@@ -24,6 +24,7 @@
       titleY: 340,
       tapY: 960,
     });
+    OCC.drawTutorialHoldHint(ctx, view, 1010);
   }
 
   function drawEndScreen(ctx, view) {
@@ -39,6 +40,7 @@
       titleY: 150,
       tapY: 560,
     });
+    OCC.drawTutorialHoldHint(ctx, view, 600);
   }
 
   OCC.renderFrame = function renderFrame(ctx, view) {
@@ -65,6 +67,8 @@
 
     ctx.restore();
 
+    // Tutorial callouts sit outside the shake so they stay steady and readable.
+    OCC.drawTutorial(ctx, view, size);
     if (view.screen === 'title') drawTitleScreen(ctx, view);
     if (view.screen === 'over') drawEndScreen(ctx, view);
   };

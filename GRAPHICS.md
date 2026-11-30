@@ -30,6 +30,7 @@ The second rule: **graphics must not recompute game rules.** If the screen needs
 | `wheel-text.js` | The words and icons on the wheel: slot sub-labels (previewed damage, ammo…), badge icons, and center readout (energy, hold progress). |
 | `render-battle.js` | Starfighter drones, finned missiles, EMP disruptors, crystal pickups with tractor beams, plus beams, rings, sparks, number pops, flashes and tension vignette. |
 | `effects.js` | Juice state: trauma, pops, shots, beams, rings, particles, flashes, recoil, hit flashes, shield pulse, needle trail, transition springs. |
+| `render-tutorial.js` | Tutorial callouts: white target ring, stylized leader line, underlined label, spotlight dim on info steps; the title/end "HOLD FOR TUTORIAL" hint. Targets are resolved here from ids in `js/app/tutorial.js`. |
 | `feedback.js` | Maps each combat/nav event (`playerFire`, `enemyLaserHit`, `droneShot`…) to sounds, beams, recoil, and effects. Add new juice here. |
 | `feedback-player.js` | The same, for the player's own actions (`energyCharged`, `shieldRaised`, `deployLaunched`, `upgradeTaken`…). |
 
@@ -46,6 +47,8 @@ view.combat             full game state (see js/game/combat.js createCombat)
   .enemy                { hull, exposedId, systems{laser,missile,interceptor}{hp, chargeTimer, offlineTimer, disruptedTimer} }
   .missiles / .drones / .disruptors / .pickups
   .upgrades             { meters{energy,deploy,salvage}, offers{…}, taken[] }
+view.tutorial           null, or { step{kind,target,label}, stepIndex, stepCount, stepAge, skipProgress }
+view.titlePressProgress 0..1 while the button is held on the title/end screen (hold = tutorial)
 view.effects            graphics-owned juice state
 view.displayEnemyHull / view.displayPlayerHull   eased values for the hull bars
 ```

@@ -794,3 +794,19 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** Starlight questioned why a UI element was doing math. Graphics was duplicating rules: laser sweep count, Deploy load limit, Ammo/Repair blocked states, sweet-spot position, pickup life, and the PERFECT threshold. These now live as read-only queries in js/game/ (energyPreview, deployPreview, salvageBlockedReason, sweetSpotRange, pickupLifeLeft, and isPerfect on the energySpent event; the PERFECT tolerance moved into config). Graphics only formats and draws. GRAPHICS.md gains the rule "graphics must not recompute game rules".
 - **By:** HUMAN-MODIFIED
 - **Notes:** Starlight raised the problem; Claude proposed the fix and Starlight cleared it once Gemini was done. The duplication was Claude's own (it caused the stale Deploy readout in Gemini's PR). Behaviour unchanged: 49/49 tests, including new tests that check previews match what the actions actually do.
+
+### 2026-11-30 09:05 — [DESIGN] — Tutorial
+- **Decision:** A tutorial on first play goes over the components and asks the player to perform certain actions. Tap-and-hold skips it; tap moves to the next step. It can slow time. It does not explain interactions — the player discovers them. Callouts are white circles with a stylized sci-fi line coming out, then underlining the label.
+- **By:** HUMAN
+- **Notes:**
+
+### 2026-11-30 09:05 — [DESIGN] — Tutorial steps, speed and replay
+- **Decision:** Steps: DREADNOUGHT (enemy hull) · ITS SYSTEMS · YOUR HULL · COMMAND · ENERGY · then actions STORE 2 ENERGY · FIRE THE LASER · RAISE A SHIELD · DEPLOY INTERCEPTORS · COLLECT MATERIALS · then UPGRADES APPEAR HERE · DESTROY IT. Info steps pause the fight; action steps run the fight at 50%; the dial always runs at real speed. Shown automatically on the first run; holding on the title screen replays it.
+- **By:** HUMAN-CHOSE
+- **Options considered:** steps: **full list (chosen)** / shorter, actions only / full list + Railgun and Disruptor. Speed: **pause info, 50% actions (chosen)** / 25% throughout / pause info, full speed actions. Dial: **only the fight slows (chosen)** / dial too. When: **first run + title hold (chosen)** / first run only / every run, skippable.
+- **Notes:** Step list proposed by Claude.
+
+### 2026-11-30 09:05 — [DEV] — Tutorial implementation details (FOR REVIEW)
+- **Decision:** Info steps freeze the fight and the dial; tap = next, hold 0.8 s = skip (a bar fills under the label). Action steps hand the button back to the game and complete when the action happens (Collect completes on any Collect hold, so it can't get stuck with nothing on screen). Skipping is only possible from info steps, because holds are game actions in Deploy/Salvage. Title and end screens now start the run on release (so a hold can pick the tutorial) and show "HOLD FOR TUTORIAL". Info steps dim the screen except the circled target. Callout: pulsing white ring with a rotating segmented outer ring and bracket ticks; a leader that draws on over 0.35 s with a glow, a thin parallel rail, a diamond elbow node, end ticks and a travelling light pulse; label above the underline, caption below ("TAP NEXT · HOLD SKIP" and step n/12). Slot targets follow the dial: on COMMAND the menu slot is circled, inside the menu the action's slot. Progress is remembered in browser storage; if storage is blocked the tutorial simply shows again. Run log records tutorial steps and finish/skip.
+- **By:** CLAUDE
+- **Notes:**

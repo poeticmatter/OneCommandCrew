@@ -80,6 +80,8 @@ const ENTRY_FORMATTERS = {
   // Collected/lost materials are aggregated per frame: summarized above, not listed line by line.
   materialsCollected: () => null,
   materialsLost: () => null,
+  tutorialStep: (entry) => `tutorial step ${entry.stepIndex + 1}: ${entry.label}`,
+  tutorialEnd: (entry) => (entry.isSkipped ? `tutorial skipped at step ${entry.stepIndex + 1}` : 'tutorial finished'),
   won: () => 'ENEMY DESTROYED',
   lost: () => 'HULL BREACHED',
 };

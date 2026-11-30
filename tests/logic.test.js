@@ -386,3 +386,42 @@ test('Salvage slots report why they are blocked', () => {
   assert.strictEqual(OCC.salvageBlockedReason(withPlayer({ hull: 100, materials: 0 }), 'repair', config), 'no materials');
   assert.strictEqual(OCC.salvageBlockedReason(withPlayer({ hull: 100, materials: 50 }), 'repair', config), null);
 });
+
+// --- Tutorial ---------------------------------------------------------------
+
+require('../js/app/tutorial.js');
+
+function tutorialAt(label) {
+  return { ...OCC.createTutorial(), stepIndex: OCC.TUTORIAL_STEPS.findIndex((step) => step.label === label) };
+}
+
+test('the tutorial starts on an info step and ends after its last step', () => {
+  let tutorial = OCC.createTutorial();
+  assert.ok(OCC.isTutorialInfoStep(tutorial));
+  for (let i = 1; i < OCC.TUTORIAL_STEPS.length; i++) tutorial = OCC.advanceTutorial(tutorial);
+  assert.strictEqual(OCC.advanceTutorial(tutorial), null);
+});
+
+test('an action step completes only when the player does that action', () => {
+  const tutorial = tutorialAt('FIRE THE LASER');
+  const laser = [{ type: 'playerFire', weaponId: 'laser' }];
+  const railgun = [{ type: 'playerFire', weaponId: 'railgun' }];
+  assert.ok(OCC.isTutorialActionDone(tutorial, laser, fresh()));
+  assert.ok(!OCC.isTutorialActionDone(tutorial, railgun, fresh()));
+});
+
+test('the store-energy step completes from game state, whatever events arrive', () => {
+  const tutorial = tutorialAt('STORE 2 ENERGY');
+  assert.ok(!OCC.isTutorialActionDone(tutorial, [], withPlayer({ energy: 1 })));
+  assert.ok(OCC.isTutorialActionDone(tutorial, [], withPlayer({ energy: 2 })));
+});
+
+test('holding long enough on an info step reaches full skip progress', () => {
+  const pressed = { ...OCC.createTutorial(), pressedAt: 10 };
+  assert.ok(OCC.tutorialSkipProgress(pressed, 10.2) < 1);
+  assert.strictEqual(OCC.tutorialSkipProgress(pressed, 10 + OCC.TUTORIAL.skipHoldSeconds), 1);
+});
+
+test('blocked browser storage means the tutorial shows instead of crashing', () => {
+  assert.strictEqual(OCC.isTutorialDone(), false); // node has no localStorage
+});

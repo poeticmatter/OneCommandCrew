@@ -21,6 +21,8 @@ window.OCC = window.OCC || {};
     nav: OCC.createNav(), combat: OCC.createCombat(baseConfig), effects: OCC.createEffects(), runLog: OCC.createRunLog(),
     displayEnemyHull: baseConfig.enemy.maxHull, displayEnemyHullTarget: baseConfig.enemy.maxHull,
     displayPlayerHull: baseConfig.player.maxHull, displayPlayerHullTarget: baseConfig.player.maxHull,
+    tutorial: null, // tutorial.js state while the tutorial runs
+    screenPressedAt: null, // real time a press began on the title/end screen (a hold there starts the tutorial)
   };
 
   function recordEntries(entries) {
@@ -34,7 +36,7 @@ window.OCC = window.OCC || {};
     game.wheels = OCC.buildWheels(config);
   }
 
-  function resetRun() {
+  function resetRun({ withTutorial }) {
     setRunConfig(baseConfig);
     game.nav = OCC.createNav();
     game.combat = OCC.createCombat(baseConfig);
@@ -46,7 +48,40 @@ window.OCC = window.OCC || {};
     game.screen = 'playing';
     game.screenTimer = 0;
     recordEntries([{ type: 'exposedSwap', systemId: game.combat.enemy.exposedId }]);
+    game.tutorial = withTutorial ? OCC.createTutorial() : null;
+    if (game.tutorial) recordEntries([{ type: 'tutorialStep', stepIndex: 0, label: OCC.tutorialStep(game.tutorial).label }]);
     OCC.hideRunLogPanel();
+  }
+
+  // --- Tutorial ------------------------------------------------------------
+
+  function endTutorial({ isSkipped }) {
+    recordEntries([{ type: 'tutorialEnd', isSkipped, stepIndex: game.tutorial.stepIndex }]);
+    game.tutorial = null;
+    OCC.markTutorialDone();
+    game.sfx.upgradeTaken();
+  }
+
+  function advanceTutorial() {
+    const next = OCC.advanceTutorial(game.tutorial);
+    if (!next) {
+      endTutorial({ isSkipped: false });
+      return;
+    }
+    game.tutorial = next;
+    game.sfx.select();
+    recordEntries([{ type: 'tutorialStep', stepIndex: next.stepIndex, label: OCC.tutorialStep(next).label }]);
+  }
+
+  function isTutorialReading() {
+    return Boolean(game.tutorial) && OCC.isTutorialInfoStep(game.tutorial);
+  }
+
+  function checkTutorialAction(events) {
+    if (game.tutorial && OCC.isTutorialActionDone(game.tutorial, events, game.combat)) {
+      game.sfx.perfect();
+      advanceTutorial();
+    }
   }
 
   function showRunLog() {
@@ -60,6 +95,7 @@ window.OCC = window.OCC || {};
     game.combat = result.state;
     recordEntries(result.events.filter((event) => event.type !== 'countdownTick'));
     OCC.playCombatFeedback(result.events, game, previousCombat);
+    checkTutorialAction(result.events);
   }
 
   function currentLayout() {
@@ -88,13 +124,27 @@ window.OCC = window.OCC || {};
     performAction(action);
   }
 
+  // On the title/end screens a run starts on release, so a hold can choose the tutorial.
+  // While a tutorial info step is showing, the button belongs to the tutorial (tap = next, hold = skip).
   function onPress() {
     game.sfx.unlock();
-    if (game.screen === 'playing') {
-      if (!game.combat.outcome) pressDuringPlay();
+    if (game.screen !== 'playing') {
+      game.screenPressedAt = game.time;
       return;
     }
-    if (game.screen === 'title' || game.screenTimer >= baseConfig.feel.restartLockSeconds) resetRun();
+    if (isTutorialReading()) {
+      game.tutorial = { ...game.tutorial, pressedAt: game.time };
+      return;
+    }
+    if (!game.combat.outcome) pressDuringPlay();
+  }
+
+  function releaseOnScreen() {
+    const heldSeconds = game.time - game.screenPressedAt;
+    game.screenPressedAt = null;
+    const isReady = game.screen === 'title' || game.screenTimer >= baseConfig.feel.restartLockSeconds;
+    if (!isReady) return;
+    resetRun({ withTutorial: heldSeconds >= OCC.TUTORIAL.skipHoldSeconds || !OCC.isTutorialDone() });
   }
 
   function releaseHold() {
@@ -104,7 +154,15 @@ window.OCC = window.OCC || {};
   }
 
   function onRelease() {
-    if (game.screen !== 'playing' || !game.nav.isHolding) return;
+    if (game.screen !== 'playing') {
+      if (game.screenPressedAt !== null) releaseOnScreen();
+      return;
+    }
+    if (game.tutorial && game.tutorial.pressedAt !== null) {
+      advanceTutorial();
+      return;
+    }
+    if (!game.nav.isHolding) return;
     const queued = OCC.queueEarlyRelease(game.combat, game.config);
     if (queued) {
       game.combat = queued;
@@ -131,9 +189,16 @@ window.OCC = window.OCC || {};
     return OCC.SUB_MENUS.includes(game.nav.wheelId) ? game.nav.wheelId : null;
   }
 
-  function updatePlaying(dt) {
+  // Tutorial info steps freeze everything; action steps slow only the fight (the dial keeps its real rhythm).
+  function updatePlaying(realDt) {
+    if (game.tutorial) game.tutorial = { ...game.tutorial, stepAge: game.tutorial.stepAge + realDt };
+    if (isTutorialReading()) {
+      if (OCC.tutorialSkipProgress(game.tutorial, game.time) >= 1) endTutorial({ isSkipped: true });
+      return;
+    }
+    const dt = game.tutorial ? realDt * OCC.TUTORIAL.actionFightSpeed : realDt;
     if (!game.combat.outcome) {
-      const navResult = OCC.updateNav(game.nav, game.wheels[game.nav.wheelId], currentLayout(), dt);
+      const navResult = OCC.updateNav(game.nav, game.wheels[game.nav.wheelId], currentLayout(), realDt);
       game.nav = navResult.nav;
       if (navResult.events.includes('idleSection')) applyCombatResult(OCC.applyIdleSection(game.combat));
       OCC.playNavFeedback(navResult.events, game);
@@ -141,7 +206,7 @@ window.OCC = window.OCC || {};
     applyCombatResult(OCC.updateCombat(game.combat, dt, game.config, { activeMenuId: activeMenuId() }));
     autoReleaseIfStuck();
     if (!game.combat.outcome) return;
-    game.endDelay += dt;
+    game.endDelay += realDt;
     if (game.endDelay >= END_SCREEN_DELAY_SECONDS) {
       game.screen = 'over';
       game.screenTimer = 0;
@@ -162,11 +227,21 @@ window.OCC = window.OCC || {};
     game.displayPlayerHull = approach(game.displayPlayerHull, game.displayPlayerHullTarget, realDt);
   }
 
+  function tutorialView() {
+    if (!game.tutorial) return null;
+    return {
+      step: OCC.tutorialStep(game.tutorial), stepIndex: game.tutorial.stepIndex, stepCount: OCC.TUTORIAL_STEPS.length,
+      stepAge: game.tutorial.stepAge, skipProgress: OCC.tutorialSkipProgress(game.tutorial, game.time),
+    };
+  }
+
   function buildView() {
     return {
       screen: game.screen, config: game.config, wheels: game.wheels, layout: OCC.LAYOUT, time: game.time,
       nav: game.nav, combat: game.combat, effects: game.effects,
       displayEnemyHull: game.displayEnemyHull, displayPlayerHull: game.displayPlayerHull,
+      tutorial: tutorialView(),
+      titlePressProgress: game.screenPressedAt === null ? 0 : Math.min(1, (game.time - game.screenPressedAt) / OCC.TUTORIAL.skipHoldSeconds),
     };
   }
 
