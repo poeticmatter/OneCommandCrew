@@ -30,7 +30,7 @@ OCC.TUTORIAL_STEPS = [
   { kind: 'action', target: 'energyReadout', label: 'STORE 2 ENERGY', body: [], isDone: (events, combat) => combat.player.energy >= 2 },
   { kind: 'info', target: 'enemySystems', label: 'ENEMY SYSTEMS', body: ['Each one fires when its', 'countdown runs out.'] },
   { kind: 'info', target: 'exposedSystem', label: 'EXPOSED', body: ['Your railgun damages', 'exposed systems.'] },
-  { kind: 'info', target: 'enemyHull', label: 'DESTROY IT', body: [] },
+  { kind: 'info', target: 'enemyHullBar', label: 'DREADNOUGHT HULL', body: ['Bring it to zero to', 'destroy the dreadnought.'] },
 ];
 
 OCC.createTutorial = function createTutorial() {

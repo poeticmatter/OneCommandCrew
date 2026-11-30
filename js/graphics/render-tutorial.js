@@ -16,6 +16,8 @@
   // Matches the dreadnought hull drawn in render-ships.js (translated to 360, 146).
   const DREADNOUGHT_RING = { x: 360, y: 146, r: 100 };
   const HARDPOINT_RING_RADIUS = 46;
+  // Labels hanging from targets at the top start no higher than this (just under the dreadnought).
+  const BELOW_DREADNOUGHT_Y = 270;
   // Gap between the top of the wheel and a label placed above it.
   const ABOVE_WHEEL_GAP = 46;
 
@@ -31,6 +33,13 @@
     const angle = angleAt((segment.start + segment.end) / 2);
     const radius = (layout.wheelInnerRadius + layout.wheelOuterRadius) / 2;
     return { x: layout.wheelCenter.x + Math.cos(angle) * radius, y: layout.wheelCenter.y + Math.sin(angle) * radius, r: 58 };
+  }
+
+  // A box around a wide bar. x/y/r describe a circle hugging its centre so the leader leaves from its edge.
+  function barHighlight(bar) {
+    const padding = 5;
+    const rect = { x: bar.x - padding, y: bar.y - padding, width: bar.width + padding * 2, height: bar.height + padding * 2 };
+    return { x: bar.x + bar.width / 2, y: bar.y + bar.height / 2, r: rect.height / 2, rect };
   }
 
   // The bright sweet-spot band on an Energy slot (only visible inside the Energy wheel).
@@ -60,6 +69,7 @@
     const { layout } = view;
     if (target.startsWith('menu:')) return [menuTarget(view, target)].filter(Boolean);
     if (target === 'enemyHull') return [DREADNOUGHT_RING];
+    if (target === 'enemyHullBar') return [barHighlight(layout.enemyHullBar)];
     if (target === 'exposedSystem') return [{ ...OCC.systemPoint(view.combat.enemy.exposedId), r: HARDPOINT_RING_RADIUS }];
     if (target.startsWith('sweetSpot:')) return [sweetSpotTarget(view, target.split(':')[1])].filter(Boolean);
     if (target === 'enemySystems') {
@@ -95,7 +105,9 @@
     }
     const vertical = target.y < size.height / 2 ? 1 : -1;
     const reach = target.r * Math.SQRT1_2 + LEADER_DIAGONAL;
-    return { x: target.x + horizontal * reach, y: target.y + vertical * reach };
+    // Labels for things at the very top go below the dreadnought, not over its hull.
+    const y = vertical > 0 ? Math.max(target.y + reach, BELOW_DREADNOUGHT_Y) : target.y - reach;
+    return { x: target.x + horizontal * reach, y };
   }
 
   // Leader: from the ring's edge toward the elbow, then flat under the label. Of the two horizontal
@@ -129,6 +141,10 @@
     ctx.beginPath();
     ctx.rect(0, 0, size.width, size.height);
     rings.forEach((ring) => {
+      if (ring.rect) {
+        ctx.rect(ring.rect.x - 4, ring.rect.y - 4, ring.rect.width + 8, ring.rect.height + 8);
+        return;
+      }
       ctx.moveTo(ring.x + ring.r + 10, ring.y);
       ctx.arc(ring.x, ring.y, ring.r + 10, 0, Math.PI * 2, true);
     });
@@ -136,7 +152,37 @@
     ctx.restore();
   }
 
+  // Box highlight: pulsing white frame with corner brackets.
+  function drawTargetBox(ctx, rect, time) {
+    const grow = Math.sin(time * 4) * 2;
+    const x = rect.x - grow;
+    const y = rect.y - grow;
+    const width = rect.width + grow * 2;
+    const height = rect.height + grow * 2;
+    const bracket = 16;
+    ctx.save();
+    ctx.shadowColor = WHITE;
+    ctx.shadowBlur = 16;
+    ctx.strokeStyle = WHITE;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x, y, width, height);
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 4;
+    [[x, y, 1, 1], [x + width, y, -1, 1], [x, y + height, 1, -1], [x + width, y + height, -1, -1]].forEach(([cornerX, cornerY, dx, dy]) => {
+      ctx.beginPath();
+      ctx.moveTo(cornerX, cornerY + dy * bracket);
+      ctx.lineTo(cornerX, cornerY);
+      ctx.lineTo(cornerX + dx * bracket, cornerY);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
   function drawTargetRing(ctx, target, time) {
+    if (target.rect) {
+      drawTargetBox(ctx, target.rect, time);
+      return;
+    }
     const pulse = 1 + Math.sin(time * 4) * 0.035;
     const radius = target.r * pulse;
     ctx.save();
