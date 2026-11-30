@@ -85,8 +85,9 @@
   function drawSweetSpot(ctx, segment, radii, view, isHighlighted) {
     const { x, y } = view.layout.wheelCenter;
     const span = segment.end - segment.start;
-    const middle = segment.start + span / 2;
-    const rampStart = middle - view.config.energy.perfectRampFraction * span;
+    const range = OCC.sweetSpotRange(view.config.energy);
+    const rampStart = segment.start + range.rampStart * span;
+    const middle = segment.start + range.peak * span;
     const maxAlpha = isHighlighted ? 1 : 0.55;
     for (let step = 0; step < SWEET_SPOT_STEPS; step++) {
       const from = rampStart + ((middle - rampStart) * step) / SWEET_SPOT_STEPS;

@@ -13,6 +13,8 @@ Every frame, `js/app/main.js` builds a read-only **view** and calls `OCC.renderF
 
 You can rewrite anything in `js/graphics/` without touching game rules. The one rule: **graphics must not modify `view.combat`, `view.nav` or `view.config`.** Change only graphics-owned state (`view.effects`, and the display-hull targets in feedback.js).
 
+The second rule: **graphics must not recompute game rules.** If the screen needs a number the rules decide (damage preview, how many items are loaded, whether a slot is blocked, where the sweet spot is), call a query from `js/game/`. If no query exists yet, add one there, next to the rule it reads. Copying a formula into graphics means the screen goes wrong the next time the rule changes. Plain display arithmetic is fine, such as hull ÷ max hull for a bar or turning 0.42 into "42%".
+
 ## Files
 
 | File | What it draws / does |
@@ -48,7 +50,9 @@ view.effects            graphics-owned juice state
 view.displayEnemyHull / view.displayPlayerHull   eased values for the hull bars
 ```
 
-Helpers you can call from graphics, all read-only: `OCC.wheelLayout(wheel, combat, config)` + `OCC.segmentAt(layout, position)`, `OCC.isSystemOnline(system)`, `OCC.isSystemDisrupted(system)`, `OCC.shieldReduction(shield, 'laser'|'missile', config.energy)`, `OCC.laserDamageFor(energy, config.energy)`, `OCC.deployCountFor(...)`, `OCC.deployLoadFor(heldSeconds, config)`, `OCC.disruptorPosition(d)`, `OCC.upgradeById(id).text`, `OCC.dronePosition(combat, id)`, `OCC.missilePosition(missile)`, `OCC.formatNumber(n)`.
+Queries for previews and readouts: `OCC.energyPreview(combat, config.energy)` (laser damage + sweep count, railgun system chance, shield % after raising), `OCC.deployPreview(combat, config)` (count loaded, at limit, progress to next, release queued), `OCC.salvageBlockedReason(combat, utilityId, config)`, `OCC.holdStopReason(combat, config)`, `OCC.sweetSpotRange(config.energy)`, `OCC.pickupLifeLeft(pickup, config)`. Events carry their own verdicts too, e.g. `energySpent.isPerfect`.
+
+Other helpers you can call from graphics, all read-only: `OCC.wheelLayout(wheel, combat, config)` + `OCC.segmentAt(layout, position)`, `OCC.isSystemOnline(system)`, `OCC.isSystemDisrupted(system)`, `OCC.shieldReduction(shield, 'laser'|'missile', config.energy)`, `OCC.laserDamageFor(energy, config.energy)`, `OCC.deployCountFor(...)`, `OCC.deployLoadFor(heldSeconds, config)`, `OCC.disruptorPosition(d)`, `OCC.upgradeById(id).text`, `OCC.dronePosition(combat, id)`, `OCC.missilePosition(missile)`, `OCC.formatNumber(n)`.
 
 ## Positions
 

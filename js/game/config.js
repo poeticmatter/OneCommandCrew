@@ -28,6 +28,8 @@ OCC.CONFIG = {
     // peaking at the middle (spend perfectSpendFraction). Anywhere else, including just past the middle, spends 100%.
     perfectRampFraction: 0.15,
     perfectSpendFraction: 0.5,
+    // A tap this close to the best saving counts as PERFECT.
+    perfectTolerance: 0.03,
     // Laser also sweeps the field: destroys 1 enemy missile/drone, +1 per sweepEnergyPerTarget energy (missiles first).
     laser: { baseDamage: 12000, maxBonusMultiplier: 3, stepFraction: 0.3, sweepEnergyPerTarget: 2 },
     railgun: { hullDamage: 8000, systemDamage: 50000, baseSystemChance: 0.25, maxSystemChance: 0.95, stepFraction: 0.35 },

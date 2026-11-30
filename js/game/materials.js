@@ -49,6 +49,11 @@ function drift(pickup, dt) {
   return { ...pickup, isPulled: false, vx, vy, x: pickup.x + (vx + pickup.driftX) * dt, y: pickup.y + (vy + pickup.driftY) * dt };
 }
 
+// Seconds before an uncollected pickup drifts away (it can also leave the screen earlier).
+OCC.pickupLifeLeft = function pickupLifeLeft(pickup, config) {
+  return config.materials.driftLifeSeconds - pickup.age;
+};
+
 function isGone(pickup, lifeSeconds, canvas) {
   const isOffscreen = pickup.x < -OFFSCREEN_MARGIN || pickup.x > canvas.width + OFFSCREEN_MARGIN
     || pickup.y < -OFFSCREEN_MARGIN || pickup.y > canvas.height + OFFSCREEN_MARGIN;

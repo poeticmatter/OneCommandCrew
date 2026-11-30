@@ -2,18 +2,16 @@
 (() => {
   window.OCC = window.OCC || {};
 
+  const percent = (fraction) => `${Math.round(fraction * 100)}%`;
+
+  // Short labels for the game's "can't continue" reasons.
+  const BLOCKED_LABELS = { 'no materials': 'NO MATS', 'hull full': 'FULL', 'ammo full': 'FULL' };
+
   function energySubLabel(slot, view) {
-    const { config, combat } = view;
-    const energy = combat.player.energy;
-    if (slot.actionId === 'laser') {
-      const sweeps = 1 + Math.floor(energy / config.energy.laser.sweepEnergyPerTarget);
-      return `${OCC.formatNumber(OCC.laserDamageFor(energy, config.energy))} · ✕${sweeps}`;
-    }
-    if (slot.actionId === 'railgun') {
-      return `SYS ${Math.round(OCC.railgunSystemChanceFor(energy, config.energy) * 100)}%`;
-    }
-    const raised = OCC.raiseShield(combat.player.shield, energy, config.energy);
-    return `→ ${Math.round(OCC.shieldReduction(raised, 'laser', config.energy) * 100)}%`;
+    const preview = OCC.energyPreview(view.combat, view.config.energy);
+    if (slot.actionId === 'laser') return `${OCC.formatNumber(preview.laser.damage)} · ✕${preview.laser.sweepCount}`;
+    if (slot.actionId === 'railgun') return `SYS ${percent(preview.railgun.systemChance)}`;
+    return `→ ${percent(preview.shield.laserReductionAfter)}`;
   }
 
   function holdSubLabel(slot, view) {
@@ -25,9 +23,9 @@
       }
       return `${combat.player.ammo} AMMO`;
     }
-    if (slot.utilityId === 'repair') {
-      return combat.player.materials >= 1 ? `${config.salvage.repair.materialsPerSecond}/s` : 'NO MATS';
-    }
+    const blocked = OCC.salvageBlockedReason(combat, slot.utilityId, config);
+    if (blocked) return BLOCKED_LABELS[blocked];
+    if (slot.utilityId === 'repair') return `${config.salvage.repair.materialsPerSecond}/s`;
     if (slot.utilityId === 'buildAmmo') return `${config.salvage.buildAmmo.materialsPerAmmo} MATS`;
     return `${combat.pickups.length} IN SPACE`;
   }
@@ -63,14 +61,11 @@
     const { config, combat } = view;
     const icon = OCC.slotIcon(view.nav.wheelId, view.nav.heldSlot || { id: hold.id });
     if (hold.holdKind === 'deploy') {
-      const count = OCC.deployCountFor(combat, hold.id, hold.heldSeconds, config);
-      const { loaded, progressToNext } = OCC.deployLoadFor(hold.heldSeconds, config);
-      const isCapped = count < loaded || count >= config.deploy.maxPerDeploy;
-      const loadProgress = progressToNext;
+      const preview = OCC.deployPreview(combat, config);
       return {
-        big: `×${count}`,
-        small: hold.isReleaseQueued ? 'launching' : (count === 0 ? 'loading' : 'release'),
-        progress: isCapped ? 1 : loadProgress,
+        big: `×${preview.count}`,
+        small: preview.isReleaseQueued ? 'launching' : (preview.count === 0 ? 'loading' : 'release'),
+        progress: preview.progressToNext,
         icon,
       };
     }
@@ -78,8 +73,8 @@
       return { big: `+${OCC.formatNumber(hold.repaired)}`, small: 'repairing', icon };
     }
     if (hold.id === 'buildAmmo') {
-      const isFull = combat.player.ammo >= config.player.maxAmmo;
-      const small = isFull ? 'full' : (combat.player.materials < 1 ? 'no mats' : 'building');
+      const blocked = OCC.salvageBlockedReason(combat, 'buildAmmo', config);
+      const small = blocked ? BLOCKED_LABELS[blocked].toLowerCase() : 'building';
       return { big: `×${combat.player.ammo}`, small, progress: hold.ammoProgress, icon };
     }
     return { big: `+${hold.collected}`, small: 'tractor', icon };

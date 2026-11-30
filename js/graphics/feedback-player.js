@@ -4,7 +4,6 @@
   window.OCC = window.OCC || {};
 
   const STATUS_POP_Y_OFFSET = -22;
-  const PERFECT_TOLERANCE = 0.03;
 
   function popAtStatus(game, x, text, color, size = 28, icon = null) {
     OCC.addPop(game.effects, { x, y: OCC.LAYOUT.playerStatusY + STATUS_POP_Y_OFFSET, text, color, size, icon });
@@ -36,7 +35,7 @@
 
     energySpent: (event, game) => {
       if (event.spendFraction >= 1 || event.storedEnergy <= 0) return;
-      const isPerfect = event.spendFraction <= game.config.energy.perfectSpendFraction + PERFECT_TOLERANCE;
+      const { isPerfect } = event;
       const center = OCC.LAYOUT.wheelCenter;
       if (isPerfect) game.sfx.perfect();
       else game.sfx.ammoBuilt();

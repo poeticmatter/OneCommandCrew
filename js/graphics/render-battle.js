@@ -97,7 +97,7 @@
 
   function drawPickup(ctx, pickup, view) {
     const pos = OCC.projectWorldPoint(pickup);
-    const remaining = view.config.materials.driftLifeSeconds - pickup.age;
+    const remaining = OCC.pickupLifeLeft(pickup, view.config);
     const isFading = !pickup.isPulled && remaining < PICKUP_FADE_SECONDS;
     const alpha = isFading ? 0.35 + 0.65 * Math.abs(Math.sin(view.time * 10)) * (remaining / PICKUP_FADE_SECONDS) : 1;
     const size = 12 + pickup.value * 2;

@@ -27,7 +27,7 @@ const ENERGY_ACTIONS = {
   laser(state, energySpent, config, events) {
     const damage = OCC.laserDamageFor(energySpent, config.energy);
     const hit = OCC.hitEnemy(state, { hullDamage: damage, systemDamage: 0 }, config, events);
-    const sweepCount = 1 + Math.floor(energySpent / config.energy.laser.sweepEnergyPerTarget);
+    const sweepCount = OCC.laserSweepCountFor(energySpent, config.energy);
     events.push({ type: 'playerFire', weaponId: 'laser', damage, hullDamage: hit.totalHullDamage, systemDamage: 0, sweepCount, hullAfter: hit.state.enemy.hull });
     return sweepField(hit.state, sweepCount, events);
   },
@@ -62,7 +62,8 @@ OCC.applyEnergyAction = function applyEnergyAction(state, actionId, positionInSl
   const spendFraction = OCC.energySpendFraction(positionInSlot, config.energy);
   const energySpent = storedEnergy * spendFraction;
   const energyLeft = storedEnergy - energySpent;
-  const events = [{ type: 'energySpent', actionId, storedEnergy, energySpent, energyLeft, spendFraction }];
+  const isPerfect = OCC.isPerfectSpend(spendFraction, config.energy);
+  const events = [{ type: 'energySpent', actionId, storedEnergy, energySpent, energyLeft, spendFraction, isPerfect }];
   const drained = { ...state, player: { ...state.player, energy: energyLeft } };
   const acted = ENERGY_ACTIONS[actionId](drained, storedEnergy, config, events);
   return { state: OCC.withOutcome(OCC.spawnDrops(acted, events, config), events), events };

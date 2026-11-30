@@ -358,3 +358,31 @@ test('every upgrade in every pool changes only existing numbers and keeps them v
     });
   });
 });
+
+test('slot previews come from the same rules the actions use', () => {
+  const combat = withPlayer({ energy: 4 });
+  const preview = OCC.energyPreview(combat, config.energy);
+  const { events } = OCC.applyEnergyAction(combat, 'laser', 0.9, config);
+  const fire = events.find((event) => event.type === 'playerFire');
+  assert.strictEqual(preview.laser.damage, fire.damage);
+  assert.strictEqual(preview.laser.sweepCount, fire.sweepCount);
+});
+
+test('a perfect sweet-spot tap is flagged by the game, not guessed by the UI', () => {
+  const peak = OCC.sweetSpotRange(config.energy).peak;
+  const { events } = OCC.applyEnergyAction(withPlayer({ energy: 4 }), 'laser', peak, config);
+  assert.ok(events.find((event) => event.type === 'energySpent').isPerfect);
+});
+
+test('the Deploy preview reports when nothing more can load', () => {
+  const held = deploying('missile', 1.6, { ammo: 3 });
+  const preview = OCC.deployPreview(held, config);
+  assert.strictEqual(preview.count, 3);
+  assert.ok(preview.isAtLimit);
+});
+
+test('Salvage slots report why they are blocked', () => {
+  assert.strictEqual(OCC.salvageBlockedReason(withPlayer({ ammo: config.player.maxAmmo }), 'buildAmmo', config), 'ammo full');
+  assert.strictEqual(OCC.salvageBlockedReason(withPlayer({ hull: 100, materials: 0 }), 'repair', config), 'no materials');
+  assert.strictEqual(OCC.salvageBlockedReason(withPlayer({ hull: 100, materials: 50 }), 'repair', config), null);
+});

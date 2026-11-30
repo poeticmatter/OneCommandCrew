@@ -16,6 +16,11 @@ OCC.laserDamageFor = function laserDamageFor(energySpent, energyConfig) {
   return Math.round(laser.baseDamage * (1 + laser.maxBonusMultiplier * curve(energySpent, laser.stepFraction)));
 };
 
+// Laser sweep: 1 enemy missile/drone, +1 per sweepEnergyPerTarget energy.
+OCC.laserSweepCountFor = function laserSweepCountFor(energySpent, energyConfig) {
+  return 1 + Math.floor(energySpent / energyConfig.laser.sweepEnergyPerTarget);
+};
+
 OCC.railgunSystemChanceFor = function railgunSystemChanceFor(energySpent, energyConfig) {
   const railgun = energyConfig.railgun;
   return between(railgun.baseSystemChance, railgun.maxSystemChance, energySpent, railgun.stepFraction);
@@ -50,10 +55,31 @@ OCC.absorbIntoShield = function absorbIntoShield(shield, blockedDamage, energyCo
 
 // Fraction of stored energy a tap spends, from where in the slot it landed (0 = slot start, 1 = slot end).
 // Savings rise through the ramp before the middle, peak at the middle, and stop right after it.
+// The sweet spot as fractions of an Energy slot: savings start at rampStart and peak at peak (mid-slot).
+OCC.sweetSpotRange = function sweetSpotRange(energyConfig) {
+  const peak = 0.5;
+  return { rampStart: peak - energyConfig.perfectRampFraction, peak };
+};
+
 OCC.energySpendFraction = function energySpendFraction(positionInSlot, energyConfig) {
-  const middle = 0.5;
-  const rampStart = middle - energyConfig.perfectRampFraction;
-  if (positionInSlot < rampStart || positionInSlot > middle) return 1;
-  const closeness = (positionInSlot - rampStart) / energyConfig.perfectRampFraction;
+  const { rampStart, peak } = OCC.sweetSpotRange(energyConfig);
+  if (positionInSlot < rampStart || positionInSlot > peak) return 1;
+  const closeness = (positionInSlot - rampStart) / (peak - rampStart);
   return 1 - closeness * (1 - energyConfig.perfectSpendFraction);
+};
+
+// A tap within perfectTolerance of the best possible saving counts as PERFECT.
+OCC.isPerfectSpend = function isPerfectSpend(spendFraction, energyConfig) {
+  return spendFraction <= energyConfig.perfectSpendFraction + energyConfig.perfectTolerance;
+};
+
+// What each Energy action would do right now with the stored energy (for slot previews).
+OCC.energyPreview = function energyPreview(combat, energyConfig) {
+  const energy = combat.player.energy;
+  const raised = OCC.raiseShield(combat.player.shield, energy, energyConfig);
+  return {
+    laser: { damage: OCC.laserDamageFor(energy, energyConfig), sweepCount: OCC.laserSweepCountFor(energy, energyConfig) },
+    railgun: { systemChance: OCC.railgunSystemChanceFor(energy, energyConfig) },
+    shield: { laserReductionAfter: OCC.shieldReduction(raised, 'laser', energyConfig) },
+  };
 };
