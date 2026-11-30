@@ -894,3 +894,42 @@ Exact times for these were not recorded; they happened before the build started 
 - **Decision:** Game: OCC.shieldPoolFor / raiseShield / shieldReduction / absorbHit / updateShield (window runs down in fight time) / shieldStatus (read-only HUD query); energyPreview.shield.poolAdded. The full block applies to lasers and drone fire (both count as "laser" hits); missiles stay at 28%. Upgrades reworked: SHIELD POOL +25% scales the base and the energy coefficient; SHIELD +10% raises the 70% block (max 90%). HUD: segmented bar scaled to a 30,000 display pool (display only — the pool is uncapped), "70% LASER · 28% MSL · pool"; during full block the bar gets a white border/glow, a white timer strip under it, and "FULL BLOCK 3.4s · pool". Shield slot preview "+14,623" (pool added at current energy). Raise pop "SHIELD +14,623" or "FULL BLOCK 2.1s". Tutorial SWEET SPOT text: "…more sweeps, better aim, or a full-block shield." Run log: pool added per raise, full-block seconds added/total, laser shots fully blocked.
 - **By:** CLAUDE
 - **Notes:** HUD checked in headless Edge (normal and full-block). Fixed during the check: the display scale had landed inside the wrong theme entry, leaving the bar and the shield dome empty.
+
+### 2026-11-30 10:55 — [DESIGN] — First-time-player readability pass (friend's playtest)
+- **Decision:** Feedback (verbatim): "No idea what I'm doing, some things are clicks and some are holds, some are around the radius and some in the center. All the while I'm being shot at and numbers appear and I don't know if they're good or bad or where the information I need is" (also: "the game looks nice").
+- **By:** HUMAN
+- **Notes:** Playtest by a friend of Starlight's. The design assistant suggested: grace period / color-coded and quieter numbers / bringing the threat to the wheel / tap-hold cue.
+
+### 2026-11-30 10:55 — [DESIGN] — Grace period
+- **Decision:** The enemy holds fire at the start so new players can press things safely, visibly (its systems show they're powering up). 20 seconds. There's no fight during the tutorial at all, and the 20-second grace follows it.
+- **By:** HUMAN-CHOSE
+- **Options considered:** grace period **(chosen)** / color-coded and quieter numbers / threat on the wheel / tap-hold cue — from the design assistant. Length: **20 s (chosen)** / 15 s / 30 s. Timing with the tutorial: Starlight's own answer ("no fight during tutorial and 20 seconds after it").
+- **Notes:**
+
+### 2026-11-30 10:55 — [DEV] — Numbers: color by meaning, size by importance
+- **Decision:** Clear colors by meaning — damage you deal vs damage you take (red) vs gains (repair, materials, energy, shield) — in one small palette used everywhere; size by importance (big moments get big pops, routine numbers small). Drone noise small and faint.
+- **By:** HUMAN-CHOSE
+- **Options considered:** (assistant's list above, **color coding + sizing chosen**). Drone pops: merged running total / **small and faint (chosen)** / no pops.
+- **Notes:**
+
+### 2026-11-30 10:55 — [DEV] — Tap / hold cue
+- **Decision:** Every slot shows whether it's a tap or a hold before you commit, readable at a glance on a phone, and hold menus look distinct.
+- **By:** HUMAN-CHOSE
+- **Options considered:** (assistant's list above, **tap-hold cue chosen**)
+- **Notes:**
+
+### 2026-11-30 10:55 — [DEV] — More pronounced enemy fire timers instead of moving the threat
+- **Decision:** Don't move the threat onto the wheel. Instead make the countdowns on the enemy's systems more noticeable: bigger and clearer, escalating as they get close to firing (especially the laser's last 3 s).
+- **By:** HUMAN-MODIFIED
+- **Options considered:** bringing the threat to the wheel (assistant) → rejected; Starlight asked for more pronounced system fire timers instead.
+- **Notes:**
+
+### 2026-11-30 10:55 — [DESIGN] — Start with a shield
+- **Decision:** Runs start with a 16,000 shield pool already up. After the tutorial, the shield is topped up to 16,000 if the player didn't raise more than that.
+- **By:** HUMAN
+- **Notes:**
+
+### 2026-11-30 10:55 — [DEV] — Readability implementation details (FOR REVIEW)
+- **Decision:** Grace: while it runs the enemy's systems don't charge and exposure doesn't rotate; collars read "ONLINE 12s" with a dim power-up ring; "ENEMY SYSTEMS ONLINE" pop and a ring on each system when it ends. Number palette (THEME.numbers): dealt gold #ffd54a, taken red #ff3b5c, gain green #4ef59a, info grey-blue #c8d2f0; sizes faint 17 (55% opacity) / minor 22 / normal 30 / major 48. Major: hits on the enemy ≥ 60,000, system offline, perfect taps, full-block shields, upgrades taken, enemy laser hits on you (a fully blocked laser pops "BLOCKED" in green). Faint: drone duels (SHOT DOWN / DRONE DOWN), laser sweeps, lost disruptors. Energy gain pops "+1 ⚡3" small; deploys pop "3 DRONES OUT" as info. All pops go through OCC.popNumber (rule added to GRAPHICS.md). Note: drone hits on the enemy hull never popped numbers; the drone noise was the duel words, now faint. Tap/hold cue: every non-upgrade slot has a corner badge — TAP = dot in a thin ring, HOLD = dot with a filling three-quarter arc — with the word under it; hold wheels (Deploy, Salvage) get a slowly turning dashed outer ring. Fire timers: collar text 17 px with a verb (FIRE / LAUNCH / DEPLOY), growing to 30 px over the last 3 s with a pulsing halo and thicker ring — red for the laser, the system's own colour for the others. Bars and the run log keep their existing colours (the run log is plain text).
+- **By:** CLAUDE
+- **Notes:** Checked in headless Edge: grace state, hold wheel, urgent laser, and the full popup palette. The tap/hold cues were enlarged after the first check (too small for a phone).

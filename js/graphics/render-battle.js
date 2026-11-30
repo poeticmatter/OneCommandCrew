@@ -225,7 +225,7 @@
       const progress = pop.age / pop.life;
       const scale = progress < 0.12 ? 0.4 + (progress / 0.12) * 1.0 : 1.4 - Math.min(0.4, (progress - 0.12) * 1.5);
       ctx.save();
-      ctx.globalAlpha = progress > 0.7 ? 1 - (progress - 0.7) / 0.3 : 1;
+      ctx.globalAlpha = (pop.alpha === undefined ? 1 : pop.alpha) * (progress > 0.7 ? 1 - (progress - 0.7) / 0.3 : 1);
       ctx.translate(pop.x + pop.driftX * progress, pop.y - progress * 82);
       ctx.scale(scale, scale);
 

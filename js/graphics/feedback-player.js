@@ -5,8 +5,9 @@
 
   const STATUS_POP_Y_OFFSET = -22;
 
-  function popAtStatus(game, x, text, color, size = 28, icon = null) {
-    OCC.addPop(game.effects, { x, y: OCC.LAYOUT.playerStatusY + STATUS_POP_Y_OFFSET, text, color, size, icon });
+  // Resource gains pop small, over the resource pods.
+  function popAtStatus(game, x, text, icon = null) {
+    OCC.popNumber(game.effects, { x, y: OCC.LAYOUT.playerStatusY + STATUS_POP_Y_OFFSET, text, meaning: 'gain', importance: 'minor', icon });
   }
 
   Object.assign(OCC.FEEDBACK_HANDLERS, {
@@ -24,11 +25,9 @@
         x: center.x, y: center.y - OCC.LAYOUT.wheelInnerRadius,
         color: OCC.THEME.energy, count: 10, speed: 260, isSpark: true,
       });
-      OCC.addPop(game.effects, {
+      OCC.popNumber(game.effects, {
         x: center.x, y: center.y - OCC.LAYOUT.wheelOuterRadius * 0.65,
-        text: OCC.formatEnergy(event.energy),
-        color: OCC.THEME.energy,
-        size: 34 + Math.min(event.energy, 8) * 3,
+        text: `+1 ⚡${OCC.formatEnergy(event.energy)}`, meaning: 'gain', importance: 'minor',
         icon: 'energy',
       });
     },
@@ -48,11 +47,9 @@
         width: isPerfect ? 8 : 5, life: 0.45,
       });
       const text = isPerfect ? 'PERFECT' : 'SWEET SPOT';
-      OCC.addPop(game.effects, {
+      OCC.popNumber(game.effects, {
         x: center.x, y: center.y + OCC.LAYOUT.wheelOuterRadius * 0.55,
-        text,
-        color: isPerfect ? OCC.THEME.palette.white : OCC.THEME.energy,
-        size: isPerfect ? 34 : 28,
+        text, meaning: 'gain', importance: isPerfect ? 'major' : 'normal',
         icon: 'sweetSpot',
       });
     },
@@ -63,10 +60,10 @@
       OCC.addFlash(game.effects, OCC.THEME.shield.laser, 0.14);
       const center = OCC.playerImpactPoint();
       OCC.addRing(game.effects, { x: center.x, y: center.y, maxRadius: 120, color: OCC.THEME.shield.laser, width: 6, life: 0.45 });
-      OCC.addPop(game.effects, {
+      OCC.popNumber(game.effects, {
         x: 360, y: OCC.LAYOUT.shieldRowY - 36,
         text: event.fullBlockAdded > 0 ? `FULL BLOCK ${event.fullBlockAdded.toFixed(1)}s` : `SHIELD +${OCC.formatNumber(event.poolAdded)}`,
-        color: OCC.THEME.shield.laser, size: 36, icon: 'shield',
+        meaning: 'gain', importance: event.fullBlockAdded > 0 ? 'major' : 'normal', icon: 'shield',
       });
     },
 
@@ -74,11 +71,7 @@
       game.sfx.defenseDown();
       const center = OCC.playerImpactPoint();
       OCC.addBurst(game.effects, { x: center.x, y: center.y, color: OCC.THEME.shield.laser, count: 24, speed: 500, isSpark: true });
-      OCC.addPop(game.effects, {
-        x: 360, y: OCC.LAYOUT.shieldRowY - 36,
-        text: 'SHIELD BROKEN',
-        color: OCC.THEME.palette.danger, size: 34, icon: 'shield',
-      });
+      OCC.popNumber(game.effects, { x: 360, y: OCC.LAYOUT.shieldRowY - 36, text: 'SHIELD BROKEN', meaning: 'taken', importance: 'normal', icon: 'shield' });
     },
 
     laserSweep: (event, game) => {
@@ -92,39 +85,27 @@
           OCC.addRing(game.effects, { x: to.x, y: to.y, maxRadius: 46, color: OCC.THEME.weaponShots.laser.color, width: 4, life: 0.3 });
         },
       });
-      OCC.addPop(game.effects, {
-        x: to.x, y: to.y - 20,
-        text: event.targetKind === 'missile' ? 'SWEPT' : 'DRONE DOWN',
-        color: OCC.THEME.weaponShots.laser.color, size: 22,
-      });
+      OCC.popNumber(game.effects, { x: to.x, y: to.y - 20, text: event.targetKind === 'missile' ? 'SWEPT' : 'DRONE DOWN', meaning: 'dealt', importance: 'faint' });
     },
 
     droneLost: (event, game) => {
       const pt = OCC.projectWorldPoint({ x: event.x, y: event.y });
       OCC.addBurst(game.effects, { x: pt.x, y: pt.y, color: OCC.THEME.units.player, count: 18, speed: 450, isSpark: true });
       OCC.addRing(game.effects, { x: pt.x, y: pt.y, maxRadius: 44, color: OCC.THEME.palette.danger, width: 4, life: 0.3 });
-      OCC.addPop(game.effects, { x: pt.x, y: pt.y - 22, text: 'DRONE LOST', color: OCC.THEME.palette.danger, size: 24, icon: 'drone' });
+      OCC.popNumber(game.effects, { x: pt.x, y: pt.y - 22, text: 'DRONE LOST', meaning: 'taken', importance: 'minor', icon: 'drone' });
     },
 
     holdStart: (event, game) => game.sfx.holdStart(),
 
     autoRelease: (event, game) => {
       game.sfx.back();
-      OCC.addPop(game.effects, {
-        x: OCC.LAYOUT.wheelCenter.x, y: OCC.LAYOUT.wheelCenter.y + 56,
-        text: event.reason.toUpperCase(),
-        color: OCC.THEME.palette.textDim, size: 28,
-      });
+      OCC.popNumber(game.effects, { x: OCC.LAYOUT.wheelCenter.x, y: OCC.LAYOUT.wheelCenter.y + 56, text: event.reason.toUpperCase(), meaning: 'info', importance: 'minor' });
     },
 
     holdEnd: (event, game) => {
       if (event.id === 'repair' && event.repaired > 0) {
         game.effects.repairGlow = 1;
-        OCC.addPop(game.effects, {
-          x: 360, y: OCC.LAYOUT.playerHullBar.y - 22,
-          text: `+${OCC.formatNumber(event.repaired)} HULL`,
-          color: OCC.THEME.palette.playerHull, size: 36, icon: 'repair',
-        });
+        OCC.popNumber(game.effects, { x: 360, y: OCC.LAYOUT.playerHullBar.y - 22, text: `+${OCC.formatNumber(event.repaired)} HULL`, meaning: 'gain', importance: 'normal', icon: 'repair' });
       }
     },
 
@@ -136,31 +117,26 @@
       const color = OCC.slotStyle(OCC.DEPLOY_WHEEL, { id: event.itemId }).color;
       OCC.addBurst(game.effects, { x: origin.x, y: origin.y, color, count: 14, speed: 340, isSpark: true, angle: -Math.PI / 2, spread: 1.2 });
       OCC.addRing(game.effects, { x: origin.x, y: origin.y, maxRadius: 56, color, width: 4, life: 0.32 });
-      OCC.addPop(game.effects, {
-        x: 360, y: droneSpot.y - 28,
-        text: `+${event.count} ${OCC.slotStyle(OCC.DEPLOY_WHEEL, { id: event.itemId }).label}`,
-        color, size: 30, icon: event.itemId,
+      OCC.popNumber(game.effects, {
+        x: 360, y: droneSpot.y - 28, text: `${event.count} ${OCC.slotStyle(OCC.DEPLOY_WHEEL, { id: event.itemId }).label} OUT`,
+        meaning: 'info', importance: 'minor', icon: event.itemId,
       });
     },
 
     fireFailed: (event, game) => {
       game.sfx.dud();
-      OCC.addPop(game.effects, {
-        x: OCC.LAYOUT.wheelCenter.x, y: OCC.LAYOUT.wheelCenter.y + 90,
-        text: event.reason.toUpperCase(),
-        color: OCC.THEME.palette.neutral, size: 34, icon: 'warning',
-      });
+      OCC.popNumber(game.effects, { x: OCC.LAYOUT.wheelCenter.x, y: OCC.LAYOUT.wheelCenter.y + 90, text: event.reason.toUpperCase(), meaning: 'info', importance: 'normal', icon: 'warning' });
     },
 
     ammoBuilt: (event, game) => {
       game.sfx.ammoBuilt();
-      popAtStatus(game, 400, '+1 AMMO', OCC.THEME.units.playerMissile, 28, 'ammo');
+      popAtStatus(game, 400, '+1 AMMO', 'ammo');
     },
 
     materialsCollected: (event, game) => {
       game.sfx.collectBlip();
       game.effects.tractorPulse = 1;
-      popAtStatus(game, 200, `+${event.value}`, OCC.THEME.pickup, 26, 'materials');
+      popAtStatus(game, 200, `+${event.value}`, 'materials');
     },
 
     materialsLost: () => {},
@@ -171,7 +147,7 @@
       OCC.addFlash(game.effects, OCC.THEME.palette.jammed, 0.14);
       OCC.addBurst(game.effects, { x: pt.x, y: pt.y, color: OCC.THEME.palette.jammed, count: 22, speed: 500, isSpark: true });
       OCC.addRing(game.effects, { x: pt.x, y: pt.y, maxRadius: 72, color: OCC.THEME.palette.jammed, width: 5, life: 0.42 });
-      OCC.addPop(game.effects, { x: pt.x, y: pt.y + 24, text: 'JAMMED', color: OCC.THEME.palette.jammed, size: 30, icon: 'jammed' });
+      OCC.popNumber(game.effects, { x: pt.x, y: pt.y + 24, text: 'JAMMED', meaning: 'dealt', importance: 'normal', icon: 'jammed' });
     },
 
     disruptorExpired: () => {},
@@ -180,17 +156,13 @@
     disruptorDestroyed: (event, game) => {
       const pt = OCC.projectWorldPoint({ x: event.x, y: event.y });
       OCC.addBurst(game.effects, { x: pt.x, y: pt.y, color: OCC.THEME.units.disruptor, count: 14, speed: 400, isSpark: true });
-      OCC.addPop(game.effects, { x: pt.x, y: pt.y - 20, text: 'ECM LOST', color: OCC.THEME.units.disruptor, size: 22, icon: 'disruptor' });
+      OCC.popNumber(game.effects, { x: pt.x, y: pt.y - 20, text: 'ECM LOST', meaning: 'taken', importance: 'faint', icon: 'disruptor' });
     },
 
     upgradeReady: (event, game) => {
       game.sfx.upgradeReady();
       const color = OCC.slotStyle(event.menuId, { id: 'upgrade' }).color;
-      OCC.addPop(game.effects, {
-        x: 360, y: OCC.LAYOUT.wheelCenter.y - OCC.LAYOUT.wheelOuterRadius - 40,
-        text: `UPGRADE IN ${event.menuId.toUpperCase()}`,
-        color, size: 28, icon: 'upgrade',
-      });
+      OCC.popNumber(game.effects, { x: 360, y: OCC.LAYOUT.wheelCenter.y - OCC.LAYOUT.wheelOuterRadius - 40, text: `UPGRADE IN ${event.menuId.toUpperCase()}`, meaning: 'info', importance: 'normal', icon: 'upgrade' });
     },
 
     upgradeTaken: (event, game) => {
@@ -200,7 +172,7 @@
       OCC.addFlash(game.effects, color, 0.22);
       OCC.addRing(game.effects, { x: center.x, y: center.y, maxRadius: OCC.LAYOUT.wheelOuterRadius + 90, color, width: 8, life: 0.55 });
       OCC.addBurst(game.effects, { x: center.x, y: center.y, color, count: 32, speed: 520, isSpark: true });
-      OCC.addPop(game.effects, { x: center.x, y: center.y - 60, text: event.text, color: OCC.THEME.palette.white, size: 42, icon: 'upgrade' });
+      OCC.popNumber(game.effects, { x: center.x, y: center.y - 60, text: event.text, meaning: 'gain', importance: 'major', icon: 'upgrade' });
     },
   });
 })();

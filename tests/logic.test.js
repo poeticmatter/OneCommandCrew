@@ -359,7 +359,7 @@ test('run log reports damage the enemy prevented by intercepting your missiles',
 });
 
 test('the enemy interceptor bay launches two drones at a time', () => {
-  const combat = fresh();
+  const combat = { ...fresh(), enemy: { ...fresh().enemy, graceSeconds: 0 } };
   const bay = { ...combat.enemy.systems.interceptor, chargeTimer: 0.01 };
   const ready = { ...combat, enemy: { ...combat.enemy, systems: { ...combat.enemy.systems, interceptor: bay } } };
   const { state } = OCC.updateCombat(ready, 0.02, config);
@@ -493,4 +493,30 @@ test('letting go of Collect before materials arrive explains to hold longer', ()
 test('the Collect step completes when materials reach the ship', () => {
   const events = [{ type: 'holdEnd', id: 'collect', collected: 3 }];
   assert.ok(OCC.isTutorialActionDone(tutorialAt('COLLECT MATERIALS'), events, fresh(), OCC.createNav()));
+});
+
+// --- Readability pass -------------------------------------------------------
+
+test('the enemy holds fire during the grace period, then starts charging', () => {
+  const combat = fresh();
+  const graced = OCC.updateCombat(combat, config.enemy.graceSeconds - 1, config).state;
+  assert.strictEqual(graced.enemy.systems.laser.chargeTimer, combat.enemy.systems.laser.chargeTimer);
+  const { state, events } = OCC.updateCombat(graced, 2, config);
+  assert.ok(events.some((event) => event.type === 'graceEnded'));
+  assert.strictEqual(state.enemy.graceSeconds, 0);
+});
+
+test('holding enemy fire never shortens the remaining grace', () => {
+  const combat = { ...fresh(), enemy: { ...fresh().enemy, graceSeconds: 30 } };
+  assert.strictEqual(OCC.holdEnemyFire(combat, 20).enemy.graceSeconds, 30);
+});
+
+test('runs start with a 16,000 shield', () => {
+  assert.strictEqual(fresh().player.shield.pool, 16000);
+});
+
+test('topping up the shield raises a small pool but never lowers a big one', () => {
+  assert.strictEqual(OCC.topUpShield({ pool: 3000, fullBlockSeconds: 0 }, 16000).pool, 16000);
+  assert.strictEqual(OCC.topUpShield({ pool: 40000, fullBlockSeconds: 0 }, 16000).pool, 40000);
+  assert.strictEqual(OCC.topUpShield(null, 16000).pool, 16000);
 });

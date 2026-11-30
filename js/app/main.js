@@ -55,8 +55,12 @@ window.OCC = window.OCC || {};
 
   // --- Tutorial ------------------------------------------------------------
 
+  // The enemy holds fire through the tutorial; a full grace period and a topped-up shield follow it.
   function endTutorial({ isSkipped }) {
     recordEntries([{ type: 'tutorialEnd', isSkipped, stepIndex: game.tutorial.stepIndex }]);
+    game.combat = OCC.holdEnemyFire(game.combat, baseConfig.enemy.graceSeconds);
+    const shield = OCC.topUpShield(game.combat.player.shield, baseConfig.player.startingShieldPool);
+    game.combat = { ...game.combat, player: { ...game.combat.player, shield } };
     game.tutorial = null;
     OCC.markTutorialDone();
     game.sfx.upgradeTaken();
@@ -217,7 +221,10 @@ window.OCC = window.OCC || {};
 
   // Tutorial info steps freeze everything; action steps slow only the fight (the dial keeps its real rhythm).
   function updatePlaying(realDt) {
-    if (game.tutorial) game.tutorial = { ...game.tutorial, stepAge: game.tutorial.stepAge + realDt };
+    if (game.tutorial) {
+      game.tutorial = { ...game.tutorial, stepAge: game.tutorial.stepAge + realDt };
+      game.combat = OCC.holdEnemyFire(game.combat, game.config.enemy.graceSeconds);
+    }
     if (isTutorialReading()) {
       if (OCC.tutorialSkipProgress(game.tutorial, game.time) >= 1) endTutorial({ isSkipped: true });
       return;

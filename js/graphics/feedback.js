@@ -35,21 +35,12 @@
           maxRadius: event.weaponId === 'railgun' ? 110 : 75,
           color: style.color, width: 6, life: 0.38,
         });
-        OCC.addPop(effects, {
-          x: to.x, y: to.y + 42,
-          text: OCC.formatNumber(event.hullDamage),
-          color: OCC.THEME.palette.white,
-          size: style.popSize,
-          icon: event.weaponId,
+        OCC.popNumber(effects, {
+          x: to.x, y: to.y + 42, text: OCC.formatNumber(event.hullDamage), meaning: 'dealt',
+          importance: event.hullDamage >= OCC.THEME.numbers.bigHitDamage ? 'major' : 'normal', icon: event.weaponId,
         });
         if (event.isSystemHit) {
-          OCC.addPop(effects, {
-            x: to.x, y: to.y + 92,
-            text: 'SYSTEM HIT',
-            color: OCC.THEME.palette.exposed,
-            size: 30,
-            icon: 'exposed',
-          });
+          OCC.popNumber(effects, { x: to.x, y: to.y + 92, text: 'SYSTEM HIT', meaning: 'dealt', importance: 'normal', icon: 'exposed' });
         }
         game.displayEnemyHullTarget = event.hullAfter;
       },
@@ -69,12 +60,9 @@
       OCC.addShake(effects, config.feel.shakeByWeapon.missile);
       OCC.addBurst(effects, { x: impact.x, y: impact.y, color: OCC.THEME.units.playerMissile, count: 32, speed: 820, isSpark: true });
       OCC.addRing(effects, { x: impact.x, y: impact.y, maxRadius: 96, color: OCC.THEME.units.playerMissile, width: 7, life: 0.42 });
-      OCC.addPop(effects, {
-        x: impact.x, y: impact.y + 52,
-        text: OCC.formatNumber(event.hullDamage),
-        color: OCC.THEME.palette.white,
-        size: OCC.THEME.weaponShots.missile.popSize,
-        icon: 'missile',
+      OCC.popNumber(effects, {
+        x: impact.x, y: impact.y + 52, text: OCC.formatNumber(event.hullDamage), meaning: 'dealt',
+        importance: event.hullDamage >= OCC.THEME.numbers.bigHitDamage ? 'major' : 'normal', icon: 'missile',
       });
       game.displayEnemyHullTarget = event.hullAfter;
       return;
@@ -88,13 +76,7 @@
     OCC.addShake(effects, config.feel.shakeOnSmallHit * 1.5);
     OCC.addBurst(effects, { x: impact.x, y: impact.y, color: OCC.THEME.units.enemy, count: 26, speed: 620, isSpark: true });
     OCC.addRing(effects, { x: impact.x, y: impact.y, maxRadius: 72, color: OCC.THEME.palette.danger, width: 5, life: 0.35 });
-    OCC.addPop(effects, {
-      x: impact.x, y: impact.y - 36,
-      text: `-${OCC.formatNumber(event.damage)}`,
-      color: OCC.THEME.palette.danger,
-      size: 42,
-      icon: 'warning',
-    });
+    OCC.popNumber(effects, { x: impact.x, y: impact.y - 36, text: `-${OCC.formatNumber(event.damage)}`, meaning: 'taken', importance: 'normal', icon: 'warning' });
     OCC.addFlash(effects, OCC.THEME.palette.dangerFlash, 0.2);
     game.displayPlayerHullTarget = event.hullAfter;
   }
@@ -116,21 +98,12 @@
         OCC.addShake(effects, config.feel.shakeOnPlayerHit);
         OCC.addBurst(effects, { x: to.x, y: to.y, color: OCC.THEME.enemySystems.laser, count: 44, speed: 740, isSpark: true });
         OCC.addRing(effects, { x: to.x, y: to.y, maxRadius: 130, color: OCC.THEME.enemySystems.laser, width: 8, life: 0.45 });
-        OCC.addPop(effects, {
-          x: to.x, y: to.y - 54,
-          text: `-${OCC.formatNumber(event.damage)}`,
-          color: OCC.THEME.palette.danger,
-          size: 62,
-          icon: 'laser',
+        OCC.popNumber(effects, {
+          x: to.x, y: to.y - 54, text: event.damage > 0 ? `-${OCC.formatNumber(event.damage)}` : 'BLOCKED',
+          meaning: event.damage > 0 ? 'taken' : 'gain', importance: 'major', icon: event.damage > 0 ? 'laser' : 'shield',
         });
-        if (event.prevented > 0) {
-          OCC.addPop(effects, {
-            x: to.x + 135, y: to.y - 12,
-            text: OCC.formatNumber(event.prevented),
-            color: OCC.THEME.shield.laser,
-            size: 28,
-            icon: 'shield',
-          });
+        if (event.prevented > 0 && event.damage > 0) {
+          OCC.popNumber(effects, { x: to.x + 135, y: to.y - 12, text: `BLOCKED ${OCC.formatNumber(event.prevented)}`, meaning: 'gain', importance: 'minor', icon: 'shield' });
         }
         OCC.addFlash(effects, OCC.THEME.palette.dangerFlash, 0.38);
         game.displayPlayerHullTarget = event.hullAfter;
@@ -167,13 +140,14 @@
     if (event.isShooterDestroyed) {
       OCC.addBurst(game.effects, { x: from.x, y: from.y, color, count: 18, speed: 450, isSpark: true });
       OCC.addRing(game.effects, { x: from.x, y: from.y, maxRadius: 48, color: OCC.THEME.palette.danger, width: 4, life: 0.3 });
-      OCC.addPop(game.effects, { x: from.x, y: from.y - 20, text: 'DRONE LOST', color: OCC.THEME.palette.danger, size: 24, icon: 'drone' });
+      OCC.popNumber(game.effects, { x: from.x, y: from.y - 20, text: 'DRONE LOST', meaning: 'taken', importance: 'minor', icon: 'drone' });
     }
     if (event.targetKind !== 'hull') {
       OCC.addBurst(game.effects, { x: to.x, y: to.y, color, count: 14, speed: 400, isSpark: true });
       OCC.addRing(game.effects, { x: to.x, y: to.y, maxRadius: 42, color, width: 3, life: 0.28 });
       const text = { missile: 'SHOT DOWN', drone: 'DRONE DOWN', disruptor: 'ECM DOWN' }[event.targetKind];
-      OCC.addPop(game.effects, { x: to.x, y: to.y - 18, text, color, size: 22 });
+      // Drone duels are routine noise: small and faint, colored by whose drone scored.
+      OCC.popNumber(game.effects, { x: to.x, y: to.y - 18, text, meaning: event.owner === 'player' ? 'dealt' : 'taken', importance: 'faint' });
       return;
     }
     if (event.owner === 'player') {
@@ -204,7 +178,7 @@
       const pt = OCC.systemPoint(event.systemId);
       game.effects.systemHitFlash[event.systemId] = 1;
       OCC.addBurst(game.effects, { x: pt.x, y: pt.y, color: OCC.THEME.palette.exposed, count: 14, speed: 420, isSpark: true });
-      OCC.addPop(game.effects, { x: pt.x, y: pt.y + 18, text: `SYS ${OCC.formatNumber(event.damage)}`, color: OCC.THEME.palette.exposed, size: 28, icon: 'exposed' });
+      OCC.popNumber(game.effects, { x: pt.x, y: pt.y + 18, text: `SYS ${OCC.formatNumber(event.damage)}`, meaning: 'dealt', importance: 'minor', icon: 'exposed' });
     },
     systemDestroyed: (event, game) => {
       const pt = OCC.systemPoint(event.systemId);
@@ -214,19 +188,21 @@
       OCC.addFlash(game.effects, OCC.THEME.palette.exposed, 0.25);
       OCC.addBurst(game.effects, { x: pt.x, y: pt.y, color: OCC.THEME.palette.exposed, count: 32, speed: 620, isSpark: true });
       OCC.addRing(game.effects, { x: pt.x, y: pt.y, maxRadius: 95, color: OCC.THEME.palette.exposed, width: 6, life: 0.48 });
-      OCC.addPop(game.effects, {
-        x: pt.x, y: pt.y,
-        text: `${game.config.enemy.systems[event.systemId].name} OFFLINE`,
-        color: OCC.THEME.palette.exposed,
-        size: 30,
-        icon: 'offline',
-      });
+      OCC.popNumber(game.effects, { x: pt.x, y: pt.y, text: `${game.config.enemy.systems[event.systemId].name} OFFLINE`, meaning: 'dealt', importance: 'major', icon: 'offline' });
     },
     systemRebooted: (event, game) => {
       const pt = OCC.systemPoint(event.systemId);
       game.sfx.enemySwap();
       OCC.addRing(game.effects, { x: pt.x, y: pt.y, maxRadius: 56, color: OCC.THEME.enemySystems[event.systemId], width: 3, life: 0.36 });
-      OCC.addPop(game.effects, { x: pt.x, y: pt.y, text: 'REBOOTED', color: OCC.THEME.palette.textDim, size: 24 });
+      OCC.popNumber(game.effects, { x: pt.x, y: pt.y, text: 'REBOOTED', meaning: 'info', importance: 'minor' });
+    },
+    graceEnded: (event, game) => {
+      game.sfx.telegraph();
+      OCC.ENEMY_SYSTEMS.forEach((systemId) => {
+        const pt = OCC.systemPoint(systemId);
+        OCC.addRing(game.effects, { x: pt.x, y: pt.y, maxRadius: 70, color: OCC.THEME.enemySystems[systemId], width: 4, life: 0.5 });
+      });
+      OCC.popNumber(game.effects, { x: 360, y: 300, text: 'ENEMY SYSTEMS ONLINE', meaning: 'taken', importance: 'normal', icon: 'warning' });
     },
     exposedSwap: (event, game) => {
       game.sfx.enemySwap();

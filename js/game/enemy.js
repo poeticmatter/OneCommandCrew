@@ -9,7 +9,8 @@ OCC.createEnemy = function createEnemy(enemyConfig) {
     const systemConfig = enemyConfig.systems[systemId];
     systems[systemId] = { hp: systemConfig.maxHp, chargeTimer: systemConfig.chargeSeconds, offlineTimer: 0, disruptedTimer: 0 };
   });
-  return { hull: enemyConfig.maxHull, systems, exposedId: 'laser', exposedTimer: enemyConfig.exposedSwapSeconds };
+  // graceSeconds: while above 0 the enemy holds fire — its systems don't charge and exposure doesn't rotate.
+  return { hull: enemyConfig.maxHull, systems, exposedId: 'laser', exposedTimer: enemyConfig.exposedSwapSeconds, graceSeconds: enemyConfig.graceSeconds };
 };
 
 OCC.isSystemOnline = function isSystemOnline(system) {
@@ -76,7 +77,17 @@ function updateSystems(enemy, dt, enemyConfig, events) {
 }
 
 OCC.updateEnemy = function updateEnemy(enemy, dt, enemyConfig, events) {
+  if (enemy.graceSeconds > 0) {
+    const graceSeconds = Math.max(0, enemy.graceSeconds - dt);
+    if (graceSeconds === 0) events.push({ type: 'graceEnded' });
+    return { ...enemy, graceSeconds };
+  }
   return updateExposed(updateSystems(enemy, dt, enemyConfig, events), dt, enemyConfig, events);
+};
+
+// Keeps the enemy from firing for at least this many more seconds (used while the tutorial runs).
+OCC.holdEnemyFire = function holdEnemyFire(state, seconds) {
+  return { ...state, enemy: { ...state.enemy, graceSeconds: Math.max(state.enemy.graceSeconds, seconds) } };
 };
 
 // System damage goes to the exposed system; if it's offline, or the hit destroys it, the rest spills onto the hull.

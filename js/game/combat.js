@@ -9,7 +9,8 @@ OCC.createCombat = function createCombat(config) {
     player: {
       hull: config.player.maxHull, ammo: config.player.startingAmmo, materials: config.materials.starting,
       energy: 0, // stored by idle COMMAND sections, spent in full by any Energy action
-      shield: null, // the raised shield, if any: { pool } (see energy.js)
+      // The raised shield, if any (see energy.js). Runs start with one up.
+      shield: { pool: config.player.startingShieldPool, fullBlockSeconds: 0 },
       hold: null, // the Deploy/Salvage action being held, if any (hold.js)
     },
     enemy: OCC.createEnemy(config.enemy),

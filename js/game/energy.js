@@ -83,6 +83,12 @@ OCC.updateShield = function updateShield(shield, dt) {
   return { ...shield, fullBlockSeconds: Math.max(0, shield.fullBlockSeconds - dt) };
 };
 
+// Raises the pool to at least this size (never lowers it). Used when the tutorial ends.
+OCC.topUpShield = function topUpShield(shield, pool) {
+  if (shield && shield.pool >= pool) return shield;
+  return { pool, fullBlockSeconds: shield ? shield.fullBlockSeconds : 0 };
+};
+
 // Read-only summary for the HUD.
 OCC.shieldStatus = function shieldStatus(shield, energyConfig) {
   if (!shield) return null;

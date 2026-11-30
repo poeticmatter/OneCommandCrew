@@ -13,6 +13,8 @@ Every frame, `js/app/main.js` builds a read-only **view** and calls `OCC.renderF
 
 You can rewrite anything in `js/graphics/` without touching game rules. The one rule: **graphics must not modify `view.combat`, `view.nav` or `view.config`.** Change only graphics-owned state (`view.effects`, and the display-hull targets in feedback.js).
 
+The third rule: **pop numbers and words only through `OCC.popNumber(effects, { x, y, text, meaning, importance, icon })`.** `meaning` is one of `dealt` (damage you deal), `taken` (damage you take, losses), `gain` (repair, materials, energy, shield) or `info` (neutral notices), and sets the colour. `importance` is one of `faint` (routine noise like drone duels), `minor`, `normal` or `major` (big hits, system offline, perfect taps, hits on you), and sets size and opacity. The palette lives in `THEME.numbers`.
+
 The second rule: **graphics must not recompute game rules.** If the screen needs a number the rules decide (damage preview, how many items are loaded, whether a slot is blocked, where the sweet spot is), call a query from `js/game/`. If no query exists yet, add one there, next to the rule it reads. Copying a formula into graphics means the screen goes wrong the next time the rule changes. Plain display arithmetic is fine, such as hull ÷ max hull for a bar or turning 0.42 into "42%".
 
 ## Files

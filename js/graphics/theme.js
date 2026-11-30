@@ -7,6 +7,17 @@
     font: "'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
     monoFont: "Consolas, 'Courier New', monospace",
 
+    // Popup numbers and words, by meaning and importance. One small palette used everywhere:
+    // dealt = damage you deal, taken = damage you take / losses, gain = repair, materials, energy, shield,
+    // info = neutral notices. Importance sets size and opacity: faint for routine noise, major for big moments.
+    numbers: {
+      colors: { dealt: '#ffd54a', taken: '#ff3b5c', gain: '#4ef59a', info: '#c8d2f0' },
+      sizes: { faint: 17, minor: 22, normal: 30, major: 48 },
+      alphas: { faint: 0.55, minor: 0.85, normal: 1, major: 1 },
+      // A hit on the enemy at least this big pops as major.
+      bigHitDamage: 60000,
+    },
+
     palette: {
       background: '#050814',
       pageBackground: '#03040b',

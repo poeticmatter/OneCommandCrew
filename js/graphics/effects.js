@@ -38,10 +38,21 @@
     effects.trauma = Math.min(MAX_TRAUMA, effects.trauma + amount);
   };
 
-  OCC.addPop = function addPop(effects, { x, y, text, color, size, icon = null }) {
+  OCC.addPop = function addPop(effects, { x, y, text, color, size, icon = null, alpha = 1 }) {
     effects.pops.push({
-      x, y, text, color, size, icon,
+      x, y, text, color, size, icon, alpha,
       age: 0, life: 1.15, driftX: (Math.random() - 0.5) * 64,
+    });
+  };
+
+  // The one way to pop a number or word: color by meaning (dealt / taken / gain / info),
+  // size and opacity by importance (faint / minor / normal / major). See THEME.numbers.
+  OCC.popNumber = function popNumber(effects, { x, y, text, meaning, importance = 'normal', icon = null }) {
+    const numbers = OCC.THEME.numbers;
+    if (!numbers.colors[meaning]) throw new Error(`Unknown popup meaning "${meaning}"`);
+    OCC.addPop(effects, {
+      x, y, text, icon,
+      color: numbers.colors[meaning], size: numbers.sizes[importance], alpha: numbers.alphas[importance],
     });
   };
 

@@ -182,6 +182,53 @@
       const by = view.layout.wheelCenter.y + Math.sin(midAngle + 0.34) * badgeR;
       OCC.drawIcon(ctx, badgeIcon, bx, by, 20 * scaleFactor * pulse, OCC.THEME.palette.exposed, { glow: true });
     }
+
+    // Tap / hold cue in the slot's other corner, so you know before you commit.
+    if (!isUpgrade) {
+      const cueR = radii.outerRadius - 22 * scaleFactor;
+      const cx2 = view.layout.wheelCenter.x + Math.cos(midAngle - 0.42) * cueR;
+      const cy2 = view.layout.wheelCenter.y + Math.sin(midAngle - 0.42) * cueR;
+      drawPressCue(ctx, cx2, cy2, slot.kind === 'hold', colors.icon, scaleFactor, view.time);
+    }
+  }
+
+  // TAP: a dot in a thin ring. HOLD: a dot with a three-quarter progress arc that fills and resets.
+  function drawPressCue(ctx, x, y, isHold, color, scaleFactor, time) {
+    const radius = 13 * scaleFactor;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 0.38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = isHold ? 4 : 2.5;
+    ctx.beginPath();
+    if (isHold) {
+      const fill = 0.25 + ((time * 0.8) % 1) * 0.75;
+      ctx.arc(x, y, radius, -Math.PI / 2, -Math.PI / 2 + fill * Math.PI * 2);
+    } else {
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+    }
+    ctx.stroke();
+    OCC.drawText(ctx, isHold ? 'HOLD' : 'TAP', x, y + radius + 11 * scaleFactor, { size: Math.max(14, Math.round(16 * scaleFactor)), color, weight: 900 });
+    ctx.restore();
+  }
+
+  // Hold wheels (Deploy, Salvage) get a slowly turning dashed outer ring, so they read differently from tap wheels.
+  function drawHoldWheelRing(ctx, wheel, view) {
+    if (!wheel.slots.some((slot) => slot.kind === 'hold')) return;
+    const { x, y } = view.layout.wheelCenter;
+    const radius = view.layout.wheelOuterRadius + view.layout.highlightLift + 12;
+    ctx.save();
+    ctx.setLineDash([14, 10]);
+    ctx.lineDashOffset = -view.time * 18;
+    ctx.strokeStyle = OCC.hexToRgba(OCC.wheelStyle(wheel.id).color, 0.6);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
   function drawNeedle(ctx, view) {
@@ -333,6 +380,7 @@
     }
 
     drawBezelHousing(ctx, view);
+    drawHoldWheelRing(ctx, wheel, view);
     layout.forEach((segment) => {
       if (segment !== current) drawSlot(ctx, wheel, segment, view, false);
     });

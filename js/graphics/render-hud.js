@@ -67,6 +67,9 @@
     });
   };
 
+  // What each enemy system does when its countdown runs out.
+  const FIRE_VERBS = { laser: 'FIRE', missile: 'LAUNCH', interceptor: 'DEPLOY' };
+
   OCC.drawHardpointCollar = function drawHardpointCollar(ctx, systemId, point, view) {
     const { config, combat, time, effects } = view;
     const system = combat.enemy.systems[systemId];
@@ -74,7 +77,14 @@
     const isOnline = OCC.isSystemOnline(system);
     const isJammed = OCC.isSystemDisrupted(system);
     const isExposed = combat.enemy.exposedId === systemId;
-    const isLow = systemId === 'laser' && isOnline && system.chargeTimer <= config.feel.lowCountdownSeconds;
+    const graceSeconds = combat.enemy.graceSeconds;
+    const isPoweringUp = graceSeconds > 0;
+    const lowSeconds = config.feel.lowCountdownSeconds;
+    // 0 until the last lowSeconds before firing, then rising to 1 at the moment it fires.
+    const urgency = isOnline && !isPoweringUp && !isJammed && system.chargeTimer <= lowSeconds ? 1 - system.chargeTimer / lowSeconds : 0;
+    const isLow = urgency > 0;
+    // The laser is the big hitter: its countdown goes red; the others escalate in their own colour.
+    const urgentColor = systemId === 'laser' ? OCC.THEME.palette.danger : OCC.THEME.enemySystems[systemId];
     const palette = OCC.THEME.palette;
     const baseColor = isOnline ? OCC.THEME.enemySystems[systemId] : palette.muted;
     const hitFlash = effects.systemHitFlash[systemId] || 0;
@@ -92,13 +102,25 @@
     ctx.stroke();
 
     if (isOnline) {
-      const chargeFrac = 1 - system.chargeTimer / systemConfig.chargeSeconds;
+      // Charge ring; during the grace period it shows the systems powering up instead.
+      const chargeFrac = isPoweringUp
+        ? 1 - Math.min(1, graceSeconds / config.enemy.graceSeconds)
+        : 1 - system.chargeTimer / systemConfig.chargeSeconds;
       ctx.beginPath();
       ctx.arc(0, 0, radius - 3, -Math.PI / 2, -Math.PI / 2 + chargeFrac * Math.PI * 2);
-      ctx.strokeStyle = isLow && Math.sin(time * 18) > 0 ? palette.danger : baseColor;
-      ctx.lineWidth = 4;
+      const flashOn = Math.sin(time * (10 + urgency * 16)) > 0;
+      ctx.strokeStyle = isPoweringUp ? OCC.hexToRgba(baseColor, 0.45) : (isLow && flashOn ? urgentColor : baseColor);
+      ctx.lineWidth = 4 + urgency * 4;
       ctx.lineCap = 'round';
       ctx.stroke();
+      if (isLow) {
+        // Escalating warning halo in the last seconds.
+        ctx.beginPath();
+        ctx.arc(0, 0, radius + 6 + urgency * 10 + Math.sin(time * 20) * 2, 0, Math.PI * 2);
+        ctx.strokeStyle = OCC.hexToRgba(urgentColor, 0.25 + urgency * 0.55);
+        ctx.lineWidth = 2 + urgency * 3;
+        ctx.stroke();
+      }
     }
 
     const iconId = !isOnline ? 'offline' : OCC.SYSTEM_ICONS[systemId];
@@ -129,22 +151,32 @@
     ctx.lineWidth = 1.5;
     ctx.strokeRect(-barW / 2, barY, barW, 7);
 
-    let statusText = `${system.chargeTimer.toFixed(1)}s`;
-    let statusColor = isLow ? palette.danger : palette.text;
+    let statusText = `${FIRE_VERBS[systemId]} ${system.chargeTimer.toFixed(1)}`;
+    let statusColor = isLow ? urgentColor : palette.text;
     if (!isOnline) {
       statusText = `OFF ${system.offlineTimer.toFixed(0)}s`;
       statusColor = palette.muted;
+    } else if (isPoweringUp) {
+      statusText = `ONLINE ${Math.ceil(graceSeconds)}s`;
+      statusColor = palette.textDim;
     } else if (isJammed) {
       statusText = `JAM ${system.disruptedTimer.toFixed(1)}`;
       statusColor = palette.jammed;
-    } else if (systemId === 'laser') {
-      statusText = `FIRE ${system.chargeTimer.toFixed(1)}`;
     }
-    OCC.drawText(ctx, statusText, 0, barY + 18, {
-      size: isLow ? 16 : 13,
-      color: statusColor,
-      weight: 900,
-    });
+    // Countdown text grows over the last seconds before firing.
+    const statusSize = 17 + urgency * 13;
+    const statusScale = isLow ? 1 + Math.sin(time * 18) * 0.06 * urgency : 1;
+    ctx.save();
+    ctx.translate(0, barY + 20 + urgency * 5);
+    ctx.scale(statusScale, statusScale);
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = palette.outline;
+    OCC.setFont(ctx, statusSize, 900);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.strokeText(statusText, 0, 0);
+    OCC.drawText(ctx, statusText, 0, 0, { size: statusSize, color: statusColor, weight: 900 });
+    ctx.restore();
 
     ctx.restore();
   };

@@ -17,6 +17,8 @@ OCC.CONFIG = {
     maxHull: 60000,
     // One ordnance pool shared by missiles, interceptors and disruptors; built in Salvage → Ammo.
     startingAmmo: 8,
+    // Runs start with a shield already up (and the tutorial tops it back up to this when it ends).
+    startingShieldPool: 16000,
     maxAmmo: 12,
   },
 
@@ -93,6 +95,8 @@ OCC.CONFIG = {
 
   enemy: {
     name: 'DREADNOUGHT',
+    // The enemy holds fire this long at the start of a run (and after the tutorial) while its systems power up.
+    graceSeconds: 20,
     maxHull: 1500000,
     exposedSwapSeconds: 10,
     // A damaged system works at (minEffectiveness + rest × hp fraction) of full strength.
